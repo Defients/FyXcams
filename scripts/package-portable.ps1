@@ -71,7 +71,7 @@ Set-Content -LiteralPath (Join-Path $OutputDir "Create desktop shortcut.cmd") -V
 $quickstart = @"
 FyXcams portable quickstart
 ============================
-Version 1.2.0 | Windows x64
+Version 1.2.1 | Windows x64
 Windows 11 x64 (build 22000 or later).
 
 ONE-TIME SETUP (per machine, requires administrator):

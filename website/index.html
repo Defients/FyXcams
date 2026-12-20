@@ -1,48 +1,173 @@
 <!doctype html>
-<html lang="en" prefix="og: https://ogp.me/ns#">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#100d0f">
-  <meta name="description" content="FyxCams is a native Windows 11 virtual camera studio. Turn monitors, windows and webcams into independently configured cameras.">
-  <title>FyxCams — One system. Multiple perspectives.</title>
-  <link rel="canonical" href="https://deffy.me/FyxCams/">
+  <meta name="theme-color" content="#0a0a0d">
+  <title>FyXcams — Multiple virtual cameras for Windows 11</title>
+  <meta name="description" content="Turn monitors, windows and webcams into named virtual cameras on Windows 11. Preview each source, set its resolution and frame rate, and start cameras independently.">
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="FyxCams">
-  <meta property="og:title" content="FyxCams — One system. Multiple perspectives.">
-  <meta property="og:description" content="FyxCams is a native Windows 11 virtual camera studio. Turn monitors, windows and webcams into independently configured cameras.">
-  <meta property="og:url" content="https://deffy.me/FyxCams/">
-  <meta property="og:image" content="https://deffy.me/FyxCams/assets/fyxcams-main.jpg">
-  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:site_name" content="FyXcams">
+  <meta property="og:title" content="FyXcams — Multiple virtual cameras for Windows 11">
+  <meta property="og:description" content="Turn monitors, windows and webcams into named virtual cameras on Windows 11. Preview each source, set its resolution and frame rate, and start cameras independently.">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="https://deffy.me/FyxCams/assets/fyxcams-main.jpg">
+  <meta name="twitter:title" content="FyXcams — Multiple virtual cameras for Windows 11">
+  <meta name="twitter:description" content="Turn monitors, windows and webcams into named virtual cameras on Windows 11. Preview each source, set its resolution and frame rate, and start cameras independently.">
+  <link rel="canonical" href="https://fyxcams.app/">
+  <meta property="og:url" content="https://fyxcams.app/">
+  <meta property="og:image" content="https://fyxcams.app/assets/fyxcams-v1.2.0-studio-demo.png?v=v1.2.0">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1424">
+  <meta property="og:image:height" content="761">
+  <meta property="og:image:alt" content="FyXcams v1.2.0 studio with Camera Bank, synthetic local preview and output format controls">
+  <meta name="twitter:image" content="https://fyxcams.app/assets/fyxcams-v1.2.0-studio-demo.png?v=v1.2.0">
+  <meta name="twitter:image:alt" content="FyXcams v1.2.0 studio with Camera Bank, synthetic local preview and output format controls">
   <link rel="icon" href="assets/fyx-logo.png">
   <link rel="stylesheet" href="style.css">
   <script defer src="app.js"></script>
 </head>
-<body><header class="nav"><a class="brand" href="#top"><img src="assets/fyx-logo.png" alt="" width="42" height="42"><span>FyxCams<small>VIRTUAL CAMERA STUDIO</small></span></a><nav aria-label="Main navigation"><a href="#studio">Studio</a><a href="#signal">Workflow</a><a href="#deploy" class="navcta">Download <span aria-hidden="true">↓</span></a></nav></header>
-<main id="top"><section class="hero wrap"><div class="hero-copy"><p class="eyebrow"><span class="dot"></span> FYX / INTEN II — WINDOWS 11</p><h1>One system.<br><em>Multiple<br>perspectives.</em></h1><p class="lead">Turn your monitors, windows and webcams into independent virtual cameras. A native capture studio built for control, not complexity.</p><div class="actions"><a class="button primary" href="#deploy">Download FyxCams <span aria-hidden="true">↓</span></a><a class="button secondary" href="#studio">Explore the studio <span>↗</span></a></div><p class="micro">NATIVE C++20 &nbsp; / &nbsp; WINDOWS 11 x64 &nbsp; / &nbsp; LOCAL CAPTURE</p></div><div class="optic" aria-hidden="true"><div class="optic-ring r1"></div><div class="optic-ring r2"></div><div class="optic-ring r3"></div><div class="optic-core"><img src="assets/fyx-logo.png" alt=""></div><span class="scope-label top">FYX // OPTICAL SYSTEM</span><span class="scope-label bottom">SIGNAL / MULTI-OUTPUT</span><span class="cross c1">+</span><span class="cross c2">+</span></div></section>
-<section class="strip"><div class="wrap strip-inner"><span>01 / <b>CAPTURE</b></span><span>02 / <b>CONFIGURE</b></span><span>03 / <b>ROUTE</b></span><span>04 / <b>GO LIVE</b></span></div></section>
-<section id="studio" class="wrap section"><div class="section-head"><div><p class="eyebrow">01 / THE STUDIO</p><h2>Every camera.<br>In its place.</h2></div><p>Manage multiple camera instances from one focused workspace. Preview, configure, reorder and launch each independently.</p></div><figure class="showcase"><div class="framebar"><span><i></i> FYXCAMS / INTEN II</span><span>DEMO CAMERA BANK</span></div><button class="image-button" data-image="assets/fyxcams-main.jpg?v=inten-ii" aria-label="Enlarge FyxCams studio screenshot"><img src="assets/fyxcams-main.jpg?v=inten-ii" width="1076" height="669" alt="FyxCams INTEN II controller with a demo camera bank, viewfinder and Signal routing panel"></button><figcaption><span>01 — Camera bank</span><span>02 — Viewfinder</span><span>03 — Signal routing</span></figcaption></figure></section>
-<section id="signal" class="section signal"><div class="wrap"><p class="eyebrow">02 / SIGNAL FLOW</p><h2>Route what matters.</h2><p class="section-intro">Select a source below to explore how independent Windows virtual cameras work. This is an illustrative diagram, not a live capture.</p><div class="routing"><div class="sources"><p class="micro">INPUT / SELECT SOURCE</p><button class="source active" data-source="Monitor" aria-pressed="true"><span>▣</span>Monitor</button><button class="source" data-source="Window" aria-pressed="false"><span>▤</span>Window</button><button class="source" data-source="Webcam" aria-pressed="false"><span>◉</span>Webcam</button></div><div class="wire"><span></span></div><div class="engine"><img src="assets/fyx-logo.png" width="64" height="64" alt=""><strong>FyxCams</strong><small>CONFIGURE & ROUTE</small></div><div class="wire"><span></span></div><div class="output"><p class="micro">OUTPUT / VIRTUAL DEVICE</p><div class="device"><span class="dot"></span><strong id="output-name">Monitor Camera</strong><small>Windows Virtual Camera</small></div><p id="source-detail" aria-live="polite">Share a dedicated display as a camera feed.</p></div></div></div></section>
-<section class="wrap section acquisition"><div><p class="eyebrow">03 / SOURCE ACQUISITION</p><h2>See it.<br>Select it.<br>Send it.</h2><p class="lead">Find the right screen, window or webcam through visual previews instead of guesswork.</p><ul class="checks"><li>Live monitor and window thumbnails</li><li>Webcams activate only when requested</li><li>Preview your source before going live</li></ul></div><figure class="browser-frame"><div class="framebar">SOURCE BROWSER / DEMO SOURCES</div><button class="image-button" data-image="assets/fyxcams-browse.jpg?v=inten-ii" aria-label="Enlarge source browser"><img loading="lazy" src="assets/fyxcams-browse.jpg?v=inten-ii" width="737" height="875" alt="INTEN II Browse dialog with demo monitor and window tiles"></button></figure></section>
-<section class="wrap section"><p class="eyebrow">04 / CAPABILITIES</p><h2>Built with intent.</h2><div class="features"><article><span>01 / BANK</span><h3>Independent cameras</h3><p>Create multiple named devices, reorder them and start or stop them independently.</p></article><article><span>02 / FORMAT</span><h3>Your output settings</h3><p>Configure resolution and frame rate per camera. Optional startup adaptive quality finds a sustainable mode.</p></article><article><span>03 / NATIVE</span><h3>Lean architecture</h3><p>Native C++20 capture and Windows Media Foundation. No managed or web runtime required.</p></article><article><span>04 / TRAY</span><h3>Stay in the flow</h3><p>Close the main window to keep cameras running in the system tray. Exit stops them.</p></article></div></section>
-<section id="deploy" class="deploy section"><div class="wrap"><p class="eyebrow">05 / DEPLOYMENT</p><h2>Ready for your perspective.</h2><p class="lead">Windows 11 x64 · administrator access for one-time registration.</p>
-  <div class="release">
+<body id="top">
+<a class="skip" href="#content">Skip to content</a>
+<header class="shell">
+  <a class="brand" href="#top"><img class="brand-icon" src="assets/fyx-logo.png" width="44" height="44" alt=""><span class="brand-wordmark"><img src="assets/fyxcams-wordmark-metallic.png" width="2170" height="725" alt="FyXcams"></span></a>
+  <nav aria-label="Main">
+    <a href="#studio">Studio</a><a href="#signal">How it works</a>
+    <a href="#setup">Setup</a><a class="outline" href="#deploy">Download</a>
+  </nav>
+</header>
+<main id="content">
+  <section class="hero shell">
     <div>
-      <p class="micro">INTEN II / v1.1.0</p>
-      <h3>FyxCams for Windows</h3>
-      <p>Portable build for Windows 11 x64.</p>
+      <p class="label"><i></i> FyXcams <span>/</span> INTEN II</p>
+      <h1>Multiple virtual cameras <em>for Windows 11</em></h1>
+      <p class="lead">Turn a monitor, a window or a webcam into a named camera. Choose the resolution and frame rate for each one, then start and stop them independently.</p>
+      <div class="actions">
+        <a class="primary" href="https://github.com/Defients/FyxCams/releases/download/v1.2.1/FyXcams-v1.2.1-Portable-win-x64.zip">Download ZIP · v1.2.1 <span aria-hidden="true">↓</span></a>
+        <a href="#deploy">Setup &amp; checksum</a>
+      </div>
+      <p class="requirements">Windows 11 x64 · 1.55 MB ZIP<br>Administrator approval required for camera output.</p>
     </div>
-    <div class="release-actions">
-      <a class="button primary" href="https://raw.githubusercontent.com/Defients/FyxCams/main/downloads/FyxCams-v1.1.0-Portable-win-x64.zip">Download ZIP <span aria-hidden="true">↓</span></a>
-      <a class="button secondary" href="https://raw.githubusercontent.com/Defients/FyxCams/main/downloads/FyxCams-v1.1.0-Portable-win-x64.zip.sha256">SHA-256</a>
-      <a class="button secondary github-button" href="https://github.com/Defients/FyxCams">
-        <svg aria-hidden="true" focusable="false" width="24" height="24" viewBox="0 0 24 24" fill="#fff">
-          <path d="M10.226 17.284c-2.965-.36-5.054-2.493-5.054-5.256 0-1.123.404-2.336 1.078-3.144-.292-.741-.247-2.314.09-2.965.898-.112 2.111.36 2.83 1.01.853-.269 1.752-.404 2.853-.404 1.1 0 1.999.135 2.807.382.696-.629 1.932-1.1 2.83-.988.315.606.36 2.179.067 2.942.72.854 1.101 2 1.101 3.167 0 2.763-2.089 4.852-5.098 5.234.763.494 1.28 1.572 1.28 2.807v2.336c0 .674.561 1.056 1.235.786 4.066-1.55 7.255-5.615 7.255-10.646C23.5 6.188 18.334 1 11.978 1 5.62 1 .5 6.188.5 12.545c0 4.986 3.167 9.12 7.435 10.669.606.225 1.19-.18 1.19-.786V20.63a2.9 2.9 0 0 1-1.078.224c-1.483 0-2.359-.808-2.987-2.313-.247-.607-.517-.966-1.034-1.033-.27-.023-.359-.135-.359-.27 0-.27.45-.471.898-.471.652 0 1.213.404 1.797 1.235.45.651.921.943 1.483.943.561 0 .92-.202 1.437-.719.382-.381.674-.718.944-.943"/>
-        </svg>
-        Source on GitHub
+    <div class="optic">
+      <span aria-hidden="true">FYX // OPTICAL SYSTEM</span>
+      <div class="optic-orbit" aria-hidden="true"></div>
+      <div class="lens"><img src="assets/fyx-logo.png" width="512" height="512" alt=""></div>
+      <span class="optic-index" aria-hidden="true">01 — 02 — 03</span>
+      <button class="optic-motion" type="button" aria-label="Pause optical animation" aria-pressed="false" hidden><i aria-hidden="true"></i></button>
+    </div>
+  </section>
+  <section class="band" aria-labelledby="examples">
+    <div class="shell">
+      <p class="label">Example setup</p>
+      <h2 id="examples">One system. Multiple perspectives.</h2>
+      <div class="pair">
+        <p><b>01</b> Slides window <span aria-hidden="true">→</span> <strong>Presentation camera</strong></p>
+        <p><b>02</b> USB webcam <span aria-hidden="true">→</span> <strong>Face camera</strong></p>
+      </div>
+      <p>Choose the named camera you want in the app receiving the video.</p>
+    </div>
+  </section>
+  <section class="shell section" id="studio">
+    <p class="label">01 / Studio</p>
+    <div class="spread"><h2>See what you’re sending.</h2><a href="#deploy">Get FyXcams ↓</a></div>
+    <figure>
+      <figcaption>INTEN II interface · v1.2.0 reference demo — local preview</figcaption>
+      <a class="zoom" href="assets/fyxcams-v1.2.0-studio-demo.png?v=v1.2.0" aria-label="Enlarge image — FyXcams v1.2.0 studio with Camera Bank, synthetic local preview and output format controls">
+        <img src="assets/fyxcams-v1.2.0-studio-demo.png?v=v1.2.0" width="1424" height="761" alt="FyXcams v1.2.0 studio with Camera Bank, synthetic local preview and output format controls" loading="lazy">
       </a>
+    </figure>
+    <div class="columns">
+      <div><h3>Camera Bank</h3><p>Drag cameras into order and keep separate settings for each one.</p></div>
+      <div><h3>Viewfinder</h3><p>Preview the source and check the active format. LIVE indicates local camera production. Hide feed leaves output running. Use Output details to find the device name and check motion in the receiving app.</p></div>
+      <div><h3>Signal routing</h3><p>Choose the source, resolution and frame rate. Adaptive quality may select a different mode at startup.</p></div>
     </div>
-  </div>
-<div class="steps"><div><b>01</b><h3>Register</h3><p>Run the included installer with administrator privileges.</p><code>FyxCams.Install.exe --install</code><p>Portable alternative:</p><code>FyxCams.Install.exe --in-place</code></div><div><b>02</b><h3>Create</h3><p>Open the controller, choose New camera, select a source and configure its output. The ZIP includes a desktop shortcut creator.</p></div><div><b>03</b><h3>Connect</h3><p>Start your camera and select it in the app using the feed. If a new camera is missing in Discord, press <kbd>Ctrl</kbd>+<kbd>R</kbd> or restart Discord.</p></div></div><details><summary>Requirements & compatibility</summary><p>Windows 11 x64 (build 22000 or later). Windows 10 output is not supported. Application compatibility varies. Minimized windows, protected content and exclusive fullscreen may not capture. Portable registration still requires elevation; unregister before moving its folder.</p></details></div></section></main><footer class="wrap footer"><a class="brand" href="#top"><img src="assets/fyx-logo.png" width="36" height="36" alt=""><span>FyxCams<small>FYX // INTEN II</small></span></a><p>Defiance by design. Nothing without intent.</p><small>Built by Ðeffy Pyah Urz.</small></footer><dialog id="lightbox"><button id="close" aria-label="Close enlarged screenshot">×</button><img id="large-image" alt="Enlarged application screenshot"></dialog></body></html>
+  </section>
+  <section class="band" id="signal">
+    <div class="shell">
+      <p class="label">02 / How it works</p>
+      <h2>From source to camera.</h2>
+      <p>Illustration only. This page never opens your camera or captures your screen.</p>
+      <div class="route">
+        <div id="sources" role="group" aria-label="Example source">
+          <p><strong>Monitor</strong>Everything visible on the chosen display can appear.</p>
+          <p><strong>Window</strong>Check the active document or tab before sharing.</p>
+          <p><strong>Webcam</strong>Click a webcam tile in Browse to activate its preview.</p>
+        </div>
+        <div class="path" aria-hidden="true"><img src="assets/fyx-logo.png" alt="" width="64" height="64"></div>
+        <div class="result"><span class="label">Virtual device</span>
+          <p id="output" role="status" aria-atomic="true"><strong>Named camera</strong>Choose this device in your video app.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section class="shell section split">
+    <div>
+      <p class="label">03 / Browse</p>
+      <h2>Check your source before you share.</h2>
+      <p>Use the thumbnails to find a display or window. Preview it before starting the camera.</p>
+      <p>Browse follows a selected window through title changes, including new tabs and documents. Typing a title creates a match rule instead. Re-select a followed window after closure or controller restart.</p>
+      <p>Expand Webcams, click a tile to preview it, then click again to select it. Collapse the section to release previews. Windows may request camera access.</p>
+    </div>
+    <figure>
+      <figcaption>INTEN II interface · v1.2.0 reference — illustrative source selection</figcaption>
+      <a class="zoom" href="assets/fyxcams-v1.2.0-browse-demo.png?v=v1.2.0" aria-label="Enlarge image — FyXcams v1.2.0 Browse dialog showing illustrative display and window previews and collapsed webcams">
+        <img src="assets/fyxcams-v1.2.0-browse-demo.png?v=v1.2.0" width="768" height="770" alt="FyXcams v1.2.0 Browse dialog showing illustrative display and window previews and collapsed webcams" loading="lazy">
+      </a>
+    </figure>
+  </section>
+  <section class="band" id="deploy">
+    <div class="shell">
+      <p class="label">04 / Download</p>
+      <h2>FyXcams for Windows</h2>
+      <div class="release">
+        <div>
+          <h3>INTEN II · v1.2.1</h3>
+          <p>December 20, 2026 · 1.55 MB ZIP</p>
+          <p>Windows 11 x64, build 22000 or later.<br>Both setup options require administrator approval for camera output.</p>
+        </div>
+        <div><a class="primary" href="https://github.com/Defients/FyxCams/releases/download/v1.2.1/FyXcams-v1.2.1-Portable-win-x64.zip">Download ZIP · v1.2.1 <span aria-hidden="true">↓</span></a><p><a href="https://github.com/Defients/FyxCams/releases/tag/v1.2.1">Release notes</a> · <a href="https://github.com/Defients/FyxCams">Source on GitHub</a></p><a href="#setup">Quick start ↓</a></div>
+      </div>
+      <div class="verify">
+        <a href="https://github.com/Defients/FyxCams/releases/download/v1.2.1/FyXcams-v1.2.1-Portable-win-x64.zip.sha256">SHA-256 file</a>
+        <code id="digest">811c5bc5c4f8ec91b4716adc886871134203a7e64c523e7a08d92bc646f4d52c</code>
+        <button id="copy" hidden>Copy hash</button><span role="status" id="feedback"></span>
+      </div>
+      <details id="verify">
+        <summary>How to verify your ZIP</summary>
+        <p>Before extracting, run this in PowerShell from the download folder. Compare every character with the hash above, ignoring letter case. If they differ, do not run the package.</p>
+        <code>Get-FileHash -Algorithm SHA256 .\FyXcams-v1.2.1-Portable-win-x64.zip</code>
+      </details>
+    </div>
+  </section>
+  <section class="shell section" id="setup">
+    <p class="label">05 / Quick start</p>
+    <h2>Connect your first camera.</h2>
+    <ol>
+      <li><h3>Extract the ZIP</h3><p>Keep the files together in a permanent local folder outside OneDrive or Dropbox. Open <code>FyXcams.Controller.exe</code>. The optional <code>Create desktop shortcut.cmd</code> makes a shortcut beside the controller. Move just the shortcut to your desktop.</p></li>
+      <li><h3>Check the source</h3><p>Choose <strong>New cam</strong>, open <strong>Browse</strong>, pick a source, name the camera and choose its output. Use <strong>Start preview</strong> to check framing. Local preview is available before registration.</p></li>
+      <li><h3>Set up camera output</h3><p>Open the title-bar system menu and choose <strong>Camera setup</strong>. Standard setup copies the media source to Program Files. Portable setup registers it in the current folder. Both require administrator approval for machine-wide registration. Stop all cameras before changing setup.</p></li>
+      <li><h3>Connect</h3><p>Choose <strong>Start camera</strong>. Once the Viewfinder shows <strong>LIVE</strong>, select your named camera in the receiving app. Windows adds “(Windows Virtual Camera)”. Open Output details and check moving content in Manage cameras and your receiving app before joining.</p></li>
+      <li><h3>Stop sharing</h3><p><strong>Closing the window leaves cameras running in the tray.</strong> Stop the camera explicitly or choose <strong>Exit</strong> in the tray to stop all cameras.</p></li>
+    </ol>
+    <h2 class="help">Setup &amp; troubleshooting</h2>
+    <details id="missing"><summary>Camera missing?</summary><p>Check Camera setup and LIVE. Refresh the camera list, press <kbd>Ctrl</kbd> + <kbd>R</kbd> in Discord or reopen the receiving app. Look for the Windows Virtual Camera suffix.</p></details>
+    <details id="wrong"><summary>Wrong window or changed title?</summary><p>Stop output immediately. Choose the intended window again in Browse, preview it and confirm the picture in the receiving app before sharing.</p></details>
+    <details id="black"><summary>Black or stale picture?</summary><p>Restore minimized windows. Try borderless or windowed mode instead of exclusive fullscreen. Protected content may be unavailable.</p></details>
+    <details id="format"><summary>Image stretched or frame rate different?</summary><p>Match the source and output aspect ratios. Adaptive quality may change the output mode at startup. Capture follows content changes, so a static source may produce fewer fresh frames than the negotiated output rate. HDR is not preserved.</p></details>
+    <details id="requirements"><summary>No administrator access?</summary><p>You can preview locally. Virtual camera output needs an administrator to register the media source on Windows 11 x64. Windows 10 output is unsupported. FyXcams uses native C++20 and Windows Media Foundation. Compatibility varies by receiving app.</p></details>
+    <details id="portable"><summary>Moving the portable folder or using PowerShell?</summary>
+      <p>Stop all cameras and exit. Unregister before moving or deleting the portable folder. After moving, register again in the permanent location and recreate the shortcut.</p>
+      <p>Use elevated PowerShell in the extracted folder. Choose the command for your task.</p>
+      <p>Standard registration<code>.\FyXcams.Install.exe --install</code></p>
+      <p>Portable registration<code>.\FyXcams.Install.exe --in-place</code></p>
+      <p>Remove registration<code>.\FyXcams.Install.exe --uninstall</code></p>
+    </details>
+    <p>Receiver compatibility varies. Full receiver qualification, measured adaptive delivery and a prolonged dual-camera test remain unverified for v1.2.1. See the <a href="https://github.com/Defients/FyxCams/releases/tag/v1.2.1">release notes</a>. When reporting an issue, include app versions, capture mode and symptoms. Leave out private titles and personal details.</p>
+  </section>
+</main>
+<footer class="shell"><a class="brand" href="#top"><img src="assets/fyx-logo.png" alt="" width="36" height="36">FyXcams</a><p>Defiance by design. Nothing without intent.</p><p>Built by Ðeffy Pyah Urz.</p></footer>
+<dialog aria-label="Enlarged interface" id="lightbox">
+  <button autofocus>Close ×</button>
+  <img alt="">
+</dialog>
+</body>
+</html>

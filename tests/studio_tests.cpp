@@ -25,6 +25,56 @@ int main(int argc,char** argv) {
     } cleanup;
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     inten::Artwork art;
+    REQUIRE(inten::embedded_wordmark);
+    Gdiplus::Color ruby,gold,clear;
+    REQUIRE(inten::embedded_wordmark->GetPixel(185,390,&ruby)==Gdiplus::Ok);
+    REQUIRE(inten::embedded_wordmark->GetPixel(820,320,&gold)==Gdiplus::Ok);
+    REQUIRE(inten::embedded_wordmark->GetPixel(0,0,&clear)==Gdiplus::Ok);
+    REQUIRE(ruby.GetA()==255 && ruby.GetR()>ruby.GetG()*2 && ruby.GetR()>ruby.GetB()*2);
+    REQUIRE(gold.GetA()==255 && gold.GetR()>gold.GetB() && gold.GetG()>gold.GetB());
+    REQUIRE(clear.GetA()==0);
+    std::puts("PASS embedded metallic wordmark: ruby, gold and transparent margin");
+    for(UINT dpi:{96,120,144,168,192}) {
+        const int width=MulDiv(186,dpi,96),height=MulDiv(54,dpi,96);
+        BITMAPINFO info{};
+        info.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);
+        info.bmiHeader.biWidth=width;
+        info.bmiHeader.biHeight=-height;
+        info.bmiHeader.biPlanes=1;
+        info.bmiHeader.biBitCount=32;
+        void* pixels=nullptr;
+        HDC dc=CreateCompatibleDC(nullptr);
+        auto bitmap=CreateDIBSection(dc,&info,DIB_RGB_COLORS,&pixels,nullptr,0);
+        REQUIRE(dc && bitmap && pixels);
+        auto original=SelectObject(dc,bitmap);
+        RECT bg{0,0,width,height};
+        FillRect(dc,&bg,inten::panel_brush());
+        const auto mark=inten::rect(10,5,166,42,dpi);
+        inten::wordmark(dc,mark,0);
+        GdiFlush();
+        int red_count=0,gold_count=0;
+        for(int y=mark.top;y<mark.bottom;y++) for(int x=mark.left;x<mark.right;x++) {
+            const auto color=GetPixel(dc,x,y);
+            const int r=GetRValue(color),g=GetGValue(color),b=GetBValue(color);
+            red_count+=r>100 && r>2*g && r>2*b;
+            gold_count+=r>140 && g>90 && r>b+30 && g>b;
+        }
+        REQUIRE(red_count>25 && gold_count>100);
+        REQUIRE(GetPixel(dc,0,0)==GetPixel(dc,width-1,0));
+        if(argc==2 && std::string(argv[1])=="--render") {
+            BITMAPFILEHEADER fh{};
+            fh.bfType=0x4d42;fh.bfOffBits=sizeof(fh)+sizeof(info.bmiHeader);
+            fh.bfSize=fh.bfOffBits+width*height*4;
+            FILE* out{};
+            const auto name=std::string("wordmark-")+std::to_string(dpi)+".bmp";
+            REQUIRE(!fopen_s(&out,name.c_str(),"wb"));
+            fwrite(&fh,sizeof(fh),1,out);fwrite(&info.bmiHeader,sizeof(info.bmiHeader),1,out);
+            fwrite(pixels,4,static_cast<size_t>(width)*height,out);fclose(out);
+        }
+        SelectObject(dc,original);DeleteObject(bitmap);DeleteDC(dc);
+    }
+    std::puts("PASS native wordmark rendering at 100-200% DPI");
+
     INITCOMMONCONTROLSEX controls{sizeof(controls),ICC_STANDARD_CLASSES};
     InitCommonControlsEx(&controls);
     WNDCLASSW wc{};

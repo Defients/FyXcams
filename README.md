@@ -2,17 +2,21 @@
 
 <img src="docs/screenshots/fyx-logo.png" width="112" alt="FyXcams interlocking FYX lens emblem">
 
+<img src="website/assets/fyxcams-wordmark-metallic.png" width="310" alt="FyXcams">
+
 # FyXcams
 
 **One system. Multiple perspectives.**
 
+Version 1.2.1 refreshes the INTEN II wordmark with ruby red and metallic gold; capture and configuration behavior are unchanged.
+
 A native Windows virtual camera studio with independent monitor, window and webcam feeds.
 
-[![Download v1.2.0](https://img.shields.io/badge/Download-v1.2.0%20%7C%20Windows%20x64-C31D38?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/Defients/FyxCams/releases/download/v1.2.0/FyXcams-v1.2.0-Portable-win-x64.zip)
+[![Download v1.2.1](https://img.shields.io/badge/Download-v1.2.1%20%7C%20Windows%20x64-C31D38?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/Defients/FyxCams/releases/download/v1.2.1/FyXcams-v1.2.1-Portable-win-x64.zip)
 
 [![Windows 11](https://img.shields.io/badge/Windows-11%20x64-430C19?style=flat-square)](#requirements) [![C++20](https://img.shields.io/badge/C%2B%2B-20-BFA06A?style=flat-square)](#build-from-source) [![INTEN II](https://img.shields.io/badge/Theme-INTEN%20II-80152B?style=flat-square)](docs/inten.md)
 
-[Website](https://fyxcams.app) · [Release notes](https://github.com/Defients/FyxCams/releases/tag/v1.2.0) · [SHA-256](https://github.com/Defients/FyxCams/releases/download/v1.2.0/FyXcams-v1.2.0-Portable-win-x64.zip.sha256)
+[Website](https://fyxcams.app) · [Release notes](https://github.com/Defients/FyxCams/releases/tag/v1.2.1) · [SHA-256](https://github.com/Defients/FyxCams/releases/download/v1.2.1/FyXcams-v1.2.1-Portable-win-x64.zip.sha256)
 
 [Features](#features) · [Quick start](#quick-start) · [Setup & updates](#setup--updates) · [Compatibility](#compatibility) · [Build](#build-from-source)
 
@@ -74,7 +78,7 @@ Monitor tiles identify the display and its resolution. Hover over window cards f
 - Administrator access for one-time Media Foundation camera registration.
 - Windows capture and camera permissions for the selected source.
 
-1. [Download the v1.2.0 portable ZIP](https://github.com/Defients/FyxCams/releases/download/v1.2.0/FyXcams-v1.2.0-Portable-win-x64.zip) and extract it into a permanent local folder outside cloud-sync services.
+1. [Download the v1.2.1 portable ZIP](https://github.com/Defients/FyxCams/releases/download/v1.2.1/FyXcams-v1.2.1-Portable-win-x64.zip) and extract it into a permanent local folder outside cloud-sync services.
 2. Open `FyXcams.Controller.exe`. Choose **Camera setup** from the title-bar menu when registration is needed (see below).
 3. Select **New cam** → **Browse**, then choose your source.
 4. Name the virtual camera, configure its width, height and FPS, and select **Start preview**.
@@ -210,3 +214,4 @@ Defiance by design. Nothing without intent.
 *Built by Ðeffy Pyah Urz.*
 
 </div>
+

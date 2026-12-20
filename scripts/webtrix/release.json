@@ -1,0 +1,69 @@
+{
+  "product": "FyXcams",
+  "version": "1.2.1",
+  "edition": "INTEN II",
+  "published": "2026-12-20",
+  "platform": "Windows 11 x64",
+  "minimumBuild": 22000,
+  "bytes": 1547798,
+  "zip": "https://github.com/Defients/FyxCams/releases/download/v1.2.1/FyXcams-v1.2.1-Portable-win-x64.zip",
+  "checksum": "https://github.com/Defients/FyxCams/releases/download/v1.2.1/FyXcams-v1.2.1-Portable-win-x64.zip.sha256",
+  "sha256": "811c5bc5c4f8ec91b4716adc886871134203a7e64c523e7a08d92bc646f4d52c",
+  "notes": "https://github.com/Defients/FyxCams/releases/tag/v1.2.1",
+  "source": "https://github.com/Defients/FyxCams",
+  "canonical": "https://fyxcams.app/",
+  "images": {
+    "studio": {
+      "file": "fyxcams-v1.2.0-studio-demo.png",
+      "width": 1424,
+      "height": 761,
+      "bytes": 259407,
+      "sha256": "2dee9d43e75f772b190e29861ed8e7a54147222047318242bf9c72e89243da50",
+      "revision": "v1.2.0",
+      "edition": "INTEN II",
+      "approved": true,
+      "share": true,
+      "alt": "FyXcams v1.2.0 studio with Camera Bank, synthetic local preview and output format controls",
+      "caption": "v1.2.0 reference demo — local preview"
+    },
+    "browse": {
+      "file": "fyxcams-v1.2.0-browse-demo.png",
+      "width": 768,
+      "height": 770,
+      "bytes": 235059,
+      "sha256": "1a16062dab103dd5614b46b5b9195c10ee553774caf7db309ed95bc723d06fbb",
+      "revision": "v1.2.0",
+      "edition": "INTEN II",
+      "approved": true,
+      "share": false,
+      "alt": "FyXcams v1.2.0 Browse dialog showing illustrative display and window previews and collapsed webcams",
+      "caption": "v1.2.0 reference — illustrative source selection"
+    },
+    "logo": {
+      "file": "fyx-logo.png",
+      "width": 512,
+      "height": 512,
+      "bytes": 324851,
+      "sha256": "5d93271cbb3d1b62615f78ad877c6aae9a4cb7f0fb7814ccdaed2e48295d224b",
+      "revision": "inten-ii",
+      "edition": "INTEN II",
+      "approved": true,
+      "share": false,
+      "alt": "",
+      "caption": ""
+    },
+    "wordmark": {
+      "file": "fyxcams-wordmark-metallic.png",
+      "width": 2170,
+      "height": 725,
+      "bytes": 480329,
+      "sha256": "7a8862752040de1f3e457ed4d67534c13e0a36a289171458447fc52c1ed7a4d8",
+      "revision": "inten-ii-metallic",
+      "edition": "INTEN II",
+      "approved": true,
+      "share": false,
+      "alt": "FyXcams",
+      "caption": ""
+    }
+  }
+}

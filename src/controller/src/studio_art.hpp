@@ -1,25 +1,49 @@
 #pragma once
 #include <objidl.h>
 #include <gdiplus.h>
+#include <shlwapi.h>
+#pragma comment(lib,"shlwapi.lib")
 #pragma comment(lib,"gdiplus.lib")
 
 namespace fyxcam::controller::inten {
+inline Gdiplus::Bitmap* embedded_wordmark=nullptr;
 struct Artwork {
     ULONG_PTR token{};
+    IStream* wordmark_stream=nullptr;
+    Gdiplus::Bitmap* wordmark_bitmap=nullptr;
     Artwork() {
         BufferedPaintInit();
         Gdiplus::GdiplusStartupInput input;
-        Gdiplus::GdiplusStartup(&token,&input,nullptr);
+        if(Gdiplus::GdiplusStartup(&token,&input,nullptr)!=Gdiplus::Ok) return;
+        auto module=GetModuleHandleW(nullptr);
+        auto resource=FindResourceW(module,MAKEINTRESOURCEW(102),RT_RCDATA);
+        if(!resource) return;
+        auto loaded=LoadResource(module,resource);
+        if(!loaded) return;
+        auto bytes=static_cast<const BYTE*>(LockResource(loaded));
+        auto size=SizeofResource(module,resource);
+        if(!bytes || !size) return;
+        wordmark_stream=SHCreateMemStream(bytes,size);
+        if(!wordmark_stream) return;
+        // GDI+ requires the source stream to outlive the decoded image.
+        wordmark_bitmap=Gdiplus::Bitmap::FromStream(wordmark_stream);
+        if(wordmark_bitmap && wordmark_bitmap->GetLastStatus()==Gdiplus::Ok &&
+           wordmark_bitmap->GetWidth()==2170 && wordmark_bitmap->GetHeight()==725)
+            embedded_wordmark=wordmark_bitmap;
     }
     ~Artwork() {
-        if (token) Gdiplus::GdiplusShutdown(token);
+        embedded_wordmark=nullptr;
+        delete wordmark_bitmap;
+        if(wordmark_stream) wordmark_stream->Release();
+        if(token) Gdiplus::GdiplusShutdown(token);
         BufferedPaintUnInit();
     }
 };
 
 inline void wordmark(HDC dc,RECT area,float progress) {
     using namespace Gdiplus;
-    // Hand-fitted contours from the supplied gold FyXcams-wordmark-v2 artwork.
+    // Native contours retain a sharp fallback and constrain the focus sheen.
+    // The embedded metallic website artwork is the normal rendering path.
     // Keep the facets sharp at small sizes without resampling the PNG margins.
     GraphicsPath lettering, monogram, cuts;
     auto contour=[](GraphicsPath& path,std::initializer_list<Point> points) {
@@ -72,12 +96,20 @@ inline void wordmark(HDC dc,RECT area,float progress) {
     Color colors[]={Color(255,244,216),Color(255,251,232),Color(230,192,134),Color(255,233,188),Color(201,148,91)};
     REAL stops[]={0,.34f,.61f,.74f,1};
     foil.SetInterpolationColors(colors,stops,5);
-    g.FillPath(&foil,&lettering);
-    LinearGradientBrush gold(Point(area.left,area.top-1),Point(area.left,area.bottom+1),
-                             Color(255,217,126),Color(207,135,55));
-    g.FillPath(&gold,&monogram);
-    SolidBrush facets(Color(255,234,182));
-    g.FillPath(&facets,&cuts);
+    if(embedded_wordmark) {
+        g.SetInterpolationMode(InterpolationModeHighQualityBicubic);
+        g.SetPixelOffsetMode(PixelOffsetModeHighQuality);
+        // Crop only the transparent artwork margins, not the lettering.
+        g.DrawImage(embedded_wordmark,Rect(area.left,area.top,area.right-area.left,area.bottom-area.top),
+                    75,132,2022,513,UnitPixel);
+    } else {
+        g.FillPath(&foil,&lettering);
+        LinearGradientBrush gold(Point(area.left,area.top-1),Point(area.left,area.bottom+1),
+                                 Color(255,217,126),Color(207,135,55));
+        g.FillPath(&gold,&monogram);
+        SolidBrush facets(Color(255,234,182));
+        g.FillPath(&facets,&cuts);
+    }
     if (progress>0 && progress<1) {
         const float width=float(area.right-area.left);
         const float x=area.left+width*(1.6f*progress-.3f);

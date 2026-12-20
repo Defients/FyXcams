@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.24)
 
-project(FyXcams VERSION 1.2.0 LANGUAGES CXX)
+project(FyXcams VERSION 1.2.1 LANGUAGES CXX)
 
 if(NOT WIN32)
     message(FATAL_ERROR "FyXcams v1 is Windows-only")
@@ -75,7 +75,10 @@ add_executable(FyXcams.Controller WIN32
     src/controller/src/source_picker.cpp
     src/controller/resources/controller.rc
 )
-set_source_files_properties(src/controller/resources/controller.rc PROPERTIES OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/controller/resources/fyx-optical.ico")
+# One canonical metallic wordmark: the portable EXE embeds the website PNG.
+set_source_files_properties(src/controller/resources/controller.rc PROPERTIES
+    OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/controller/resources/fyx-optical.ico;${CMAKE_CURRENT_SOURCE_DIR}/website/assets/fyxcams-wordmark-metallic.png")
+target_include_directories(FyXcams.Controller PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/website/assets")
 fyxcam_configure_target(FyXcams.Controller)
 target_compile_definitions(FyXcams.Controller PRIVATE FYXCAMS_VERSION=L"${PROJECT_VERSION}")
 target_link_libraries(FyXcams.Controller PRIVATE fyxcam_common fyxcam_transport fyxcam_capture fyxcam_camera comctl32 dwmapi uxtheme)
@@ -126,6 +129,7 @@ set_tests_properties(window_binding PROPERTIES TIMEOUT 20 RUN_SERIAL TRUE)
 
 add_executable(FyXcams.StudioTests tests/studio_tests.cpp src/controller/src/source_picker.cpp src/controller/resources/controller.rc)
 fyxcam_configure_target(FyXcams.StudioTests)
+target_include_directories(FyXcams.StudioTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/website/assets")
 target_compile_definitions(FyXcams.StudioTests PRIVATE FYX_STUDIO_FIXTURE FYXCAMS_VERSION=L"fixture")
 target_link_libraries(FyXcams.StudioTests PRIVATE fyxcam_common fyxcam_transport fyxcam_capture fyxcam_camera comctl32 dwmapi uxtheme)
 add_test(NAME studio_fixture COMMAND FyXcams.StudioTests)

@@ -19,8 +19,10 @@ camera counts share one black inset, separate from the controls.
 - Champagne (#CEAF7D) marks instrument symbols, selection and separators.
   Brighter gold (#FFE2AC) signals focus. Live, failed and transitional
   states have text labels as well as color.
-- The vector wordmark follows the gold FyXcams-wordmark-v2 artwork, including
-  the cut facets in its X. The source PNG is unnecessary at runtime.
+- The v1.2.1 wordmark uses the same ruby-red and metallic-gold transparent
+  artwork as the website, embedded as a native executable resource. Native
+  contours remain available as a fallback and constrain the activation sheen.
+  No standalone image is needed in the portable folder.
   Segoe UI, Segoe MDL2 Assets and Consolas supply the remaining typography.
 - A single 1.35-second eased highlight passes over the lettering at first
   activation. Its timer invalidates only the wordmark and stops at completion,

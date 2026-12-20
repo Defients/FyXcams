@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0a0a0d">
+  <title>{{title}}</title>
+  <meta name="description" content="{{description}}">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="FyXcams">
+  <meta property="og:title" content="{{title}}">
+  <meta property="og:description" content="{{description}}">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="{{title}}">
+  <meta name="twitter:description" content="{{description}}">
+  {{host}}
+  <link rel="icon" href="{{logo}}">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="app.js"></script>
+</head>
+<body id="top">
+<a class="skip" href="#content">Skip to content</a>
+<header class="shell">
+  <a class="brand" href="#top"><img class="brand-icon" src="{{logo}}" width="44" height="44" alt=""><span class="brand-wordmark"><img src="{{wordmark}}" width="2170" height="725" alt="FyXcams"></span></a>
+  <nav aria-label="Main">
+    <a href="#studio">Studio</a><a href="#signal">How it works</a>
+    <a href="#setup">Setup</a><a class="outline" href="#deploy">Download</a>
+  </nav>
+</header>
+<main id="content">
+  <section class="hero shell">
+    <div>
+      <p class="label"><i></i> FyXcams <span>/</span> {{edition}}</p>
+      <h1>Multiple virtual cameras <em>for Windows 11</em></h1>
+      <p class="lead">Turn a monitor, a window or a webcam into a named camera. Choose the resolution and frame rate for each one, then start and stop them independently.</p>
+      <div class="actions">
+        {{download}}
+        <a href="#deploy">Setup &amp; checksum</a>
+      </div>
+      <p class="requirements">{{platform}} · {{size}} ZIP<br>Administrator approval required for camera output.</p>
+    </div>
+    <div class="optic">
+      <span aria-hidden="true">FYX // OPTICAL SYSTEM</span>
+      <div class="optic-orbit" aria-hidden="true"></div>
+      <div class="lens"><img src="{{logo}}" width="512" height="512" alt=""></div>
+      <span class="optic-index" aria-hidden="true">01 — 02 — 03</span>
+      <button class="optic-motion" type="button" aria-label="Pause optical animation" aria-pressed="false" hidden><i aria-hidden="true"></i></button>
+    </div>
+  </section>
+  <section class="band" aria-labelledby="examples">
+    <div class="shell">
+      <p class="label">Example setup</p>
+      <h2 id="examples">One system. Multiple perspectives.</h2>
+      <div class="pair">
+        <p><b>01</b> Slides window <span aria-hidden="true">→</span> <strong>Presentation camera</strong></p>
+        <p><b>02</b> USB webcam <span aria-hidden="true">→</span> <strong>Face camera</strong></p>
+      </div>
+      <p>Choose the named camera you want in the app receiving the video.</p>
+    </div>
+  </section>
+  <section class="shell section" id="studio">
+    <p class="label">01 / Studio</p>
+    <div class="spread"><h2>See what you’re sending.</h2><a href="#deploy">Get FyXcams ↓</a></div>
+    {{studio}}
+    <div class="columns">
+      <div><h3>Camera Bank</h3><p>Drag cameras into order and keep separate settings for each one.</p></div>
+      <div><h3>Viewfinder</h3><p>Preview the source and check the active format. LIVE indicates local camera production. Hide feed leaves output running. Use Output details to find the device name and check motion in the receiving app.</p></div>
+      <div><h3>Signal routing</h3><p>Choose the source, resolution and frame rate. Adaptive quality may select a different mode at startup.</p></div>
+    </div>
+  </section>
+  <section class="band" id="signal">
+    <div class="shell">
+      <p class="label">02 / How it works</p>
+      <h2>From source to camera.</h2>
+      <p>Illustration only. This page never opens your camera or captures your screen.</p>
+      <div class="route">
+        <div id="sources" role="group" aria-label="Example source">
+          <p><strong>Monitor</strong>Everything visible on the chosen display can appear.</p>
+          <p><strong>Window</strong>Check the active document or tab before sharing.</p>
+          <p><strong>Webcam</strong>Click a webcam tile in Browse to activate its preview.</p>
+        </div>
+        <div class="path" aria-hidden="true"><img src="{{logo}}" alt="" width="64" height="64"></div>
+        <div class="result"><span class="label">Virtual device</span>
+          <p id="output" role="status" aria-atomic="true"><strong>Named camera</strong>Choose this device in your video app.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section class="shell section split">
+    <div>
+      <p class="label">03 / Browse</p>
+      <h2>Check your source before you share.</h2>
+      <p>Use the thumbnails to find a display or window. Preview it before starting the camera.</p>
+      <p>Browse follows a selected window through title changes, including new tabs and documents. Typing a title creates a match rule instead. Re-select a followed window after closure or controller restart.</p>
+      <p>Expand Webcams, click a tile to preview it, then click again to select it. Collapse the section to release previews. Windows may request camera access.</p>
+    </div>
+    {{browse}}
+  </section>
+  <section class="band" id="deploy">
+    <div class="shell">
+      <p class="label">04 / Download</p>
+      <h2>FyXcams for Windows</h2>
+      <div class="release">
+        <div>
+          <h3>{{edition}} · v{{version}}</h3>
+          <p>{{date}} · {{size}} ZIP</p>
+          <p>{{platform}}, build {{minimumBuild}} or later.<br>Both setup options require administrator approval for camera output.</p>
+        </div>
+        <div>{{download}}<p><a href="{{notes}}">Release notes</a> · <a href="{{source}}">Source on GitHub</a></p><a href="#setup">Quick start ↓</a></div>
+      </div>
+      <div class="verify">
+        <a href="{{checksum}}">SHA-256 file</a>
+        <code id="digest">{{sha256}}</code>
+        <button id="copy" hidden>Copy hash</button><span role="status" id="feedback"></span>
+      </div>
+      <details id="verify">
+        <summary>How to verify your ZIP</summary>
+        <p>Before extracting, run this in PowerShell from the download folder. Compare every character with the hash above, ignoring letter case. If they differ, do not run the package.</p>
+        <code>Get-FileHash -Algorithm SHA256 .\{{filename}}</code>
+      </details>
+    </div>
+  </section>
+  <section class="shell section" id="setup">
+    <p class="label">05 / Quick start</p>
+    <h2>Connect your first camera.</h2>
+    <ol>
+      <li><h3>Extract the ZIP</h3><p>Keep the files together in a permanent local folder outside OneDrive or Dropbox. Open <code>FyXcams.Controller.exe</code>. The optional <code>Create desktop shortcut.cmd</code> makes a shortcut beside the controller. Move just the shortcut to your desktop.</p></li>
+      <li><h3>Check the source</h3><p>Choose <strong>New cam</strong>, open <strong>Browse</strong>, pick a source, name the camera and choose its output. Use <strong>Start preview</strong> to check framing. Local preview is available before registration.</p></li>
+      <li><h3>Set up camera output</h3><p>Open the title-bar system menu and choose <strong>Camera setup</strong>. Standard setup copies the media source to Program Files. Portable setup registers it in the current folder. Both require administrator approval for machine-wide registration. Stop all cameras before changing setup.</p></li>
+      <li><h3>Connect</h3><p>Choose <strong>Start camera</strong>. Once the Viewfinder shows <strong>LIVE</strong>, select your named camera in the receiving app. Windows adds “(Windows Virtual Camera)”. Open Output details and check moving content in Manage cameras and your receiving app before joining.</p></li>
+      <li><h3>Stop sharing</h3><p><strong>Closing the window leaves cameras running in the tray.</strong> Stop the camera explicitly or choose <strong>Exit</strong> in the tray to stop all cameras.</p></li>
+    </ol>
+    <h2 class="help">Setup &amp; troubleshooting</h2>
+    <details id="missing"><summary>Camera missing?</summary><p>Check Camera setup and LIVE. Refresh the camera list, press <kbd>Ctrl</kbd> + <kbd>R</kbd> in Discord or reopen the receiving app. Look for the Windows Virtual Camera suffix.</p></details>
+    <details id="wrong"><summary>Wrong window or changed title?</summary><p>Stop output immediately. Choose the intended window again in Browse, preview it and confirm the picture in the receiving app before sharing.</p></details>
+    <details id="black"><summary>Black or stale picture?</summary><p>Restore minimized windows. Try borderless or windowed mode instead of exclusive fullscreen. Protected content may be unavailable.</p></details>
+    <details id="format"><summary>Image stretched or frame rate different?</summary><p>Match the source and output aspect ratios. Adaptive quality may change the output mode at startup. Capture follows content changes, so a static source may produce fewer fresh frames than the negotiated output rate. HDR is not preserved.</p></details>
+    <details id="requirements"><summary>No administrator access?</summary><p>You can preview locally. Virtual camera output needs an administrator to register the media source on Windows 11 x64. Windows 10 output is unsupported. FyXcams uses native C++20 and Windows Media Foundation. Compatibility varies by receiving app.</p></details>
+    <details id="portable"><summary>Moving the portable folder or using PowerShell?</summary>
+      <p>Stop all cameras and exit. Unregister before moving or deleting the portable folder. After moving, register again in the permanent location and recreate the shortcut.</p>
+      <p>Use elevated PowerShell in the extracted folder. Choose the command for your task.</p>
+      <p>Standard registration<code>.\FyXcams.Install.exe --install</code></p>
+      <p>Portable registration<code>.\FyXcams.Install.exe --in-place</code></p>
+      <p>Remove registration<code>.\FyXcams.Install.exe --uninstall</code></p>
+    </details>
+    <p>Receiver compatibility varies. Full receiver qualification, measured adaptive delivery and a prolonged dual-camera test remain unverified for v{{version}}. See the <a href="{{notes}}">release notes</a>. When reporting an issue, include app versions, capture mode and symptoms. Leave out private titles and personal details.</p>
+  </section>
+</main>
+<footer class="shell"><a class="brand" href="#top"><img src="{{logo}}" alt="" width="36" height="36">FyXcams</a><p>Defiance by design. Nothing without intent.</p><p>Built by Ðeffy Pyah Urz.</p></footer>
+<dialog aria-label="Enlarged interface" id="lightbox">
+  <button autofocus>Close ×</button>
+  <img alt="">
+</dialog>
+</body>
+</html>
