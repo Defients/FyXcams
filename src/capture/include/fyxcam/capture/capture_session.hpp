@@ -4,6 +4,7 @@
 #include "fyxcam/transport/frame_transport.hpp"
 
 #include <memory>
+#include <atomic>
 #include <string>
 #include <vector>
 
@@ -26,12 +27,17 @@ enum class CaptureState {
 
 class ICaptureSession {
 public:
+    // Before preview scaling. Publish both axes together from the capture thread.
+    SourceSize source_size() const { return source_size_.load(); }
     virtual ~ICaptureSession() = default;
     virtual HRESULT start() = 0;
     virtual HRESULT stop() = 0;
     virtual CaptureState state() const = 0;
     virtual std::uint64_t frames_written() const = 0;
     virtual std::wstring last_error() const = 0;
+
+protected:
+    std::atomic<SourceSize> source_size_{SourceSize{}};
 };
 
 // Implemented in Phase 2 using Windows.Graphics.Capture. DXGI Desktop

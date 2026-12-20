@@ -1,10 +1,10 @@
-# FyxCam architecture
+# FyXcams architecture
 
 Status: Phase 1 design baseline with implementation notes below. Windows 11 Media Foundation is the implemented virtual-camera backend.
 
 ## Goals and non-goals
 
-FyxCam captures one monitor or window and exposes it as an independently named Windows camera. It is intentionally narrower than OBS: no scenes, no compositing graph, no streaming, and no recording.
+FyXcams captures one monitor or window and exposes it as an independently named Windows camera. It is intentionally narrower than OBS: no scenes, no compositing graph, no streaming, and no recording.
 
 v1 goals:
 
@@ -12,13 +12,13 @@ v1 goals:
 - Multiple simultaneous instances, each with isolated configuration, logging, transport, and camera name.
 - 1920x1080@60 and 1280x720@30 output modes.
 - Low overhead capture and IPC; work is avoided when no camera consumer is active where the API permits it.
-- No kernel driver and no persistent system service owned by FyxCam.
+- No kernel driver and no persistent system service owned by FyXcams.
 
 ## Process and module diagram
 
 ```text
 +---------------------------+        +---------------------------+
-| FyxCams.Controller.exe     |        | FyxCams.Controller.exe     |
+| FyXcams.Controller.exe     |        | FyXcams.Controller.exe     |
 | instance: cam-a           |        | instance: cam-b           |
 |                           |        |                           |
 | - tray / compact Win32 UI |        | - independent tray/UI     |
@@ -30,7 +30,7 @@ v1 goals:
              | CreateProcess + job object       | CreateProcess + job object
              v                                  v
 +---------------------------+        +---------------------------+
-| FyxCams.Capture.exe        |        | FyxCams.Capture.exe        |
+| FyXcams.Capture.exe        |        | FyXcams.Capture.exe        |
 | instance: cam-a           |        | instance: cam-b           |
 |                           |        |                           |
 | Windows.Graphics.Capture  |        | Windows.Graphics.Capture  |
@@ -48,7 +48,7 @@ v1 goals:
 +---------------------------------------------------------------+
 | Windows Camera Frame Server (Windows 11, session 0)           |
 |                                                               |
-| FyxCams.MFSource.dll                                           |
+| FyXcams.MFSource.dll                                           |
 | - COM-activated custom IMFMediaSource                         |
 | - discovers instance through virtual-camera activation attrs  |
 | - serves frames at selected media type cadence                |
@@ -57,7 +57,7 @@ v1 goals:
              v
       camera-consuming apps
 
-Windows 10 fallback path: FyxCams.DShow.dll is a user-mode DirectShow
+Windows 10 fallback path: FyXcams.DShow.dll is a user-mode DirectShow
 source filter loaded inside each consuming application. It reads the same
 transport. It is less compatible than the Windows 11 Media Foundation path
 and is documented as a fallback, not the primary backend.
@@ -70,7 +70,7 @@ and is documented as a fallback, not the primary backend.
 - Implementation language: C++20.
 - Compiler: MSVC x64.
 - Build system: CMake + Ninja.
-- Runtime library: static MSVC runtime for release artifacts so `FyxCams.MFSource.dll` can be loaded by Windows services without a missing redistributable.
+- Runtime library: static MSVC runtime for release artifacts so `FyXcams.MFSource.dll` can be loaded by Windows services without a missing redistributable.
 - No external package dependency is required for the skeleton. C++/WinRT headers ship with the Windows SDK and are used for `Windows.Graphics.Capture`.
 
 Visual Studio Build Tools and a Windows 10/11 SDK are required. The repository build script locates the bundled CMake/Ninja tools when they are not on `PATH`.
@@ -129,7 +129,7 @@ Primary on Windows 11 build 22000+: Media Foundation virtual camera through `MFC
 
 Components:
 
-1. `FyxCams.MFSource.dll` implements a custom `IMFMediaSource`/`IMFMediaStream2` pair and a COM `IMFActivate` class.
+1. `FyXcams.MFSource.dll` implements a custom `IMFMediaSource`/`IMFMediaStream2` pair and a COM `IMFActivate` class.
 2. The controller calls `MFCreateVirtualCamera` with that media-source CLSID.
 3. Before `IMFVirtualCamera::Start`, the controller stores instance attributes on the `IMFVirtualCamera` attribute store. Microsoft's virtual-camera sample demonstrates that these attributes are propagated to the custom source activation object. Phase 3 must verify this behavior on target builds; if propagation fails, the fallback is a device-interface registry/property lookup using the symbolic link.
 4. The controller keeps the returned `IMFVirtualCamera` alive. v1 uses `MFVirtualCameraLifetime_Session` and `MFVirtualCameraAccess_CurrentUser` by default so shutdown/crash cleanup is deterministic and no stale machine-wide cameras remain.
@@ -143,7 +143,7 @@ Important installation constraint: the custom media-source COM class must be reg
 
 ### 5. Windows 10 fallback
 
-Windows 10 does not expose `MFCreateVirtualCamera`. The fallback is `FyxCams.DShow.dll`, a DirectShow video source filter reading the same frame transport.
+Windows 10 does not expose `MFCreateVirtualCamera`. The fallback is `FyXcams.DShow.dll`, a DirectShow video source filter reading the same frame transport.
 
 Expected compatibility characteristics:
 
@@ -190,10 +190,10 @@ Isolation mechanisms:
 - separate memory-mapped transport;
 - separate control pipe name;
 - per-user instance mutex `Local\FyxCam.Instance.<user-sid>.<instance-id>`;
-- unique friendly camera name; default `FyxCam <instance-id>`;
+- unique friendly camera name; default `FyXcams <instance-id>`;
 - instance ID stored in virtual-camera activation attributes and validated by the media source before opening transport.
 
-Device renaming is implemented as a controlled stop/remove/recreate operation because `MFCreateVirtualCamera` instances are keyed by creation parameters, including friendly name. Duplicate display names across local FyxCam configs are rejected by the controller.
+Device renaming is implemented as a controlled stop/remove/recreate operation because `MFCreateVirtualCamera` instances are keyed by creation parameters, including friendly name. Duplicate display names across local FyXcams configs are rejected by the controller.
 
 ## Key interfaces
 
@@ -238,7 +238,7 @@ These interfaces keep capture, IPC, camera registration, and UI independently te
 
 - Logs are UTF-8 files with timestamps, process ID, thread ID, level, and message.
 - Controller and capture logs go under the instance's `%LOCALAPPDATA%` log directory.
-- `FyxCams.MFSource.dll` may run as `LOCAL SERVICE`; it cannot reliably write to the user's profile. It will write service-side diagnostics under `%PROGRAMDATA%\FyxCam\logs` when ACLs permit and always emits `OutputDebugString` diagnostics. ETW can be added later if file logging proves insufficient.
+- `FyXcams.MFSource.dll` may run as `LOCAL SERVICE`; it cannot reliably write to the user's profile. It will write service-side diagnostics under `%PROGRAMDATA%\FyxCam\logs` when ACLs permit and always emits `OutputDebugString` diagnostics. ETW can be added later if file logging proves insufficient.
 - Every Windows API failure path logs the HRESULT, symbolic API name, instance ID, and relevant source/device name.
 
 ## Security notes
@@ -296,7 +296,7 @@ file-backed memory mappings exactly as designed above. Two hard-won details:
 
 ### Test harness
 
-`FyxCams.Capture.exe` grew a verification CLI:
+`FyXcams.Capture.exe` grew a verification CLI:
 
 ```text
 --monitor <i> / --window <title>   source override
@@ -312,13 +312,13 @@ with correct colors and scaling, clean process shutdown (exit code 0).
 
 ## Phase 3 implementation notes (virtual camera, in progress)
 
-Implemented and committed: FyxCams.MFSource.dll (one-stream IMFMediaSource,
+Implemented and committed: FyXcams.MFSource.dll (one-stream IMFMediaSource,
 NV12 output converted from BGRA transport frames with thread-pooled BT.601
 math, repetition of the newest complete frame during transient transport
 contention, black frames only before the first valid frame or while capture
 is offline, pull-driven frame production in RequestSample, machine-wide DllRegisterServer/DllUnregisterServer), the
 IMFActivate attribute-forwarding activation pattern, MFCreateVirtualCamera
-registration in the capture process (--camera flag), and FyxCams.Install.exe
+registration in the capture process (--camera flag), and FyXcams.Install.exe
 (elevated copy to C:\Program Files\FyxCam + HKLM registration).
 
 Verified so far: elevated install succeeds, HKLM registration present,
@@ -338,9 +338,9 @@ load the DLL and activate the media source. Next diagnostic steps:
 
 End-to-end pipeline verified live: screen capture (WGC) -> transport ->
 FrameServer-hosted MF media source -> NV12 conversion -> client app reading
-FyxCam as a standard webcam at 52+ fps with pixel-perfect content (visual BMP
+FyXcams as a standard webcam at 52+ fps with pixel-perfect content (visual BMP
 verification through the full loop). Device enumerates as
-'FyxCam <instance> (Windows Virtual Camera)' in Media Foundation device
+'FyXcams <instance> (Windows Virtual Camera)' in Media Foundation device
 enumeration alongside other software cameras.
 
 Root causes found and fixed during debugging:
@@ -363,7 +363,7 @@ so webcam -> virtual camera rebroadcast works (also screen/window sources).
 
 Multi-instance verified: two concurrent capture processes (cam-a + cam-b) each
 registered independent virtual cameras that enumerate simultaneously as
-'FyxCam cam-a (Windows Virtual Camera)' and 'FyxCam cam-b (Windows Virtual
+'FyXcams cam-a (Windows Virtual Camera)' and 'FyXcams cam-b (Windows Virtual
 Camera)'. Per-instance isolation (config/transport/logs/device name) works as
 designed in Phase 1.
 
@@ -391,11 +391,9 @@ appeared in live device enumeration; Stop click shut it down cleanly.
 
 Real-app compatibility: verified through WinRT MediaCapture — the exact
 pipeline used by the Windows Camera app, Teams, and other modern consumers.
-MediaCapture.InitializeAsync against the FyxCam device succeeded and
+MediaCapture.InitializeAsync against the FyXcams device succeeded and
 CapturePhotoToStreamAsync delivered a full-resolution frame with visually
-verified pixel-perfect desktop content. Combined with MF enumeration and
-FrameServer-hosted delivery, this covers the consumer paths used by Discord,
-Zoom, Chrome, and OBS (all MF/FrameServer-mediated on Windows 11).
+verified pixel-perfect desktop content. This historical result does not qualify Discord, Zoom, Chrome or OBS individually.
 
 Hardening: transport writer heartbeat is now ticked independent of frame
 writes (a static screen no longer reads as a dead writer); the media source
@@ -436,3 +434,13 @@ v1, mandatory "(Windows Virtual Camera)" suffix).
   Registration repair is user-initiated and supports standard or portable setup.
 - WGC skips bilinear scaling when output geometry already matches. Callback
   teardown drains active readers before closing the capture session and pool.
+
+## FIDELITRIX I · window ownership
+
+The editor separates a saved description from a runtime WindowBinding. The picker associates a unique property with the top-level window before thumbnail capture. A selection retains the property through a shared RAII owner. The record includes HWND, PID, thread ID and process creation time. A blocked property assignment or process query fails closed. This protects against ordinary recycling and accidental substitution. A malicious same-integrity target that deliberately copies window properties is outside this guarantee.
+
+One anonymous mapping per suspended launch is inherited via an explicit handle list. The controller writes the child PID before resume. Capture claims it once, validates the canonical configuration, checks the target and verifies it again around GraphicsCaptureItem creation. Stage, HRESULT and startup probe values go back through that section. The observer in the child never removes the controller's property. An owned session keeps the binding alive across changes of camera selection. The stop event and kill-on-close job remain independent.
+
+Frames check binding continuity before publication. A 200 ms window watchdog also covers periods without pixels. Source closure retires the signal and disconnects stale cache reuse. The DLL uses the existing transport state and writer PID. The transport ABI, CLSID, registration and service ACL boundaries are unchanged. No profile lookup inside Frame Server or reliance on interactive-session named objects.
+
+For FRAMETRIX the geometry seam is preview_extent. This bounds the working thumbnail, with final presentation inside the viewfinder. Preserve stretch, direct no-scale copy and the existing color conversion. Crop, padding, zoom, mirroring and additional modes remain deferred.

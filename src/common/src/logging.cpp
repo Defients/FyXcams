@@ -138,7 +138,7 @@ void Logger::log(LogLevel level, std::wstring_view message) noexcept {
         line.append(L" tid ");
         line.append(std::to_wstring(GetCurrentThreadId()));
         line.append(L"] [");
-        line.append(process_name_.empty() ? L"FyxCam" : process_name_);
+        line.append(process_name_.empty() ? L"FyXcams" : process_name_);
         line.append(L"] [");
         line.append(log_level_name(level));
         line.append(L"] ");

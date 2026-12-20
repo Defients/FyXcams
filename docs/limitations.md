@@ -1,4 +1,4 @@
-# FyxCam known limitations (v1)
+# FyXcams known limitations (v1)
 
 ## Capture
 
@@ -6,7 +6,7 @@
   DXGI Desktop Duplication) only sees content that goes through the desktop
   compositor. Games running in true exclusive-fullscreen mode either cannot
   be captured or capture as black/stale frames. Run games in borderless or
-  windowed mode. This is a platform restriction, not a FyxCam bug.
+  windowed mode. This is a platform restriction, not a FyXcams bug.
 - **DRM/protected content is blacked out by Windows.** HDCP-protected video
   (streaming apps, some players) is intentionally invisible to capture.
 - **HDR is not preserved.** Capture output is 8-bit BGRA; HDR content is
@@ -19,7 +19,7 @@
   image. Reported capture-side fps is therefore content-dependent and not a
   performance measurement.
 - **Adaptive quality is startup-time only.** The camera media type and
-  transport layout cannot be renegotiated mid-stream, so FyxCam probes cost
+  transport layout cannot be renegotiated mid-stream, so FyXcams probes cost
   once when capture starts. It does not continuously react to load changes;
   restart capture to probe again, or disable adaptation for an exact fixed
   mode.
@@ -42,7 +42,7 @@
   They do not persist across sign-out or reboot; start the instance again.
 - **One-time elevated install.** The media source DLL is registered machine
   wide (HKLM) because FrameServer loads it in a service context. Reinstall
-  with `FyxCams.Install.exe` after updating the DLL; stop the FrameServer
+  with `FyXcams.Install.exe` after updating the DLL; stop the FrameServer
   service if the file is locked.
 - **Webcam scaling is CPU bilinear.** Webcam input is resampled to the
   configured output size in the capture process (aspect ratio preserved only
@@ -72,3 +72,9 @@
   take longer to enumerate a device.
 - A physical webcam with a slow driver can still delay starting or stopping
   local preview. The virtual camera producer runs in a separate process.
+
+## Candidate qualification limits
+
+Window targeting requires permission to query the owner and associate a temporary property. Protected or elevated targets may be unavailable. Re-select on loss. A window can show different content without changing its identity. A title rule cannot guarantee that a document never changes between title observations. A receiving app may retain its own final frame.
+
+The output dialog can find a unique matching friendly name. This does not establish device identity beyond name correlation, receiver consumption, or measured frame rate. An enumeration error is treated as an unconfirmed listing. No IN USE indicator. Webcam name matching cannot disambiguate devices with identical names across restarts. Startup, stop and driver delays can still block a local preview. See fidelitrix.md for the acceptance boundary.

@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -41,14 +42,18 @@ struct MonitorSourceConfig {
     std::wstring device_name;
 };
 
+struct WindowBinding;
 struct WindowSourceConfig {
     std::uintptr_t hwnd = 0;
     std::wstring title_hint;
     std::wstring process_name;
+    bool follow = false;
+    std::shared_ptr<WindowBinding> binding; // runtime only
 };
 
 struct WebcamSourceConfig {
     std::wstring device_name_filter;
+    bool exact = false;
 };
 
 struct CaptureSourceConfig {
@@ -85,7 +90,7 @@ struct LoggingConfig {
 struct InstanceConfig {
     std::uint32_t schema_version = 1;
     std::wstring instance_id = L"default";
-    std::wstring device_name = L"FyxCam default";
+    std::wstring device_name = L"FyXcams default";
     CaptureSourceConfig source;
     OutputConfig output;
     CaptureSettings capture;

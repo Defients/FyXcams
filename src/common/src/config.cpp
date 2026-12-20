@@ -108,7 +108,7 @@ private:
     }
 
     [[noreturn]] void fail(const std::string& message) const {
-        throw ConfigError("FyxCam config JSON error at byte " + std::to_string(position_) + ": " + message);
+        throw ConfigError("FyXcams config JSON error at byte " + std::to_string(position_) + ": " + message);
     }
 
     void skip_whitespace() noexcept {
@@ -325,7 +325,7 @@ std::wstring wide_from_utf8(std::string_view value) {
     }
     const int length = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, value.data(), static_cast<int>(value.size()), nullptr, 0);
     if (length <= 0) {
-        throw ConfigError("FyxCam config contains invalid UTF-8");
+        throw ConfigError("FyXcams config contains invalid UTF-8");
     }
     std::wstring output(static_cast<std::size_t>(length), L'\0');
     MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, value.data(), static_cast<int>(value.size()), output.data(), length);
@@ -338,7 +338,7 @@ std::string utf8_from_wide(std::wstring_view value) {
     }
     const int length = WideCharToMultiByte(CP_UTF8, 0, value.data(), static_cast<int>(value.size()), nullptr, 0, nullptr, nullptr);
     if (length <= 0) {
-        throw ConfigError("FyxCam config contains text that cannot be encoded as UTF-8");
+        throw ConfigError("FyXcams config contains text that cannot be encoded as UTF-8");
     }
     std::string output(static_cast<std::size_t>(length), '\0');
     WideCharToMultiByte(CP_UTF8, 0, value.data(), static_cast<int>(value.size()), output.data(), length, nullptr, nullptr);
@@ -357,12 +357,12 @@ const JsonValue& required_member(const JsonValue& object, std::string_view key) 
     if (const JsonValue* value = member(object, key)) {
         return *value;
     }
-    throw ConfigError("FyxCam config is missing required field '" + std::string(key) + "'");
+    throw ConfigError("FyXcams config is missing required field '" + std::string(key) + "'");
 }
 
 const JsonValue& expect_object(const JsonValue& value, std::string_view path) {
     if (value.type != JsonValue::Type::object) {
-        throw ConfigError("FyxCam config field '" + std::string(path) + "' must be an object");
+        throw ConfigError("FyXcams config field '" + std::string(path) + "' must be an object");
     }
     return value;
 }
@@ -373,7 +373,7 @@ std::wstring string_field(const JsonValue& object, std::string_view key, std::ws
         return std::wstring(default_value);
     }
     if (value->type != JsonValue::Type::string) {
-        throw ConfigError("FyxCam config field '" + utf8_from_wide(path) + "." + std::string(key) + "' must be a string");
+        throw ConfigError("FyXcams config field '" + utf8_from_wide(path) + "." + std::string(key) + "' must be a string");
     }
     return wide_from_utf8(value->string_value);
 }
@@ -384,7 +384,7 @@ std::uint64_t number_field(const JsonValue& object, std::string_view key, std::u
         return default_value;
     }
     if (value->type != JsonValue::Type::number || value->number_value < 0 || std::floor(value->number_value) != value->number_value) {
-        throw ConfigError("FyxCam config field '" + utf8_from_wide(path) + "." + std::string(key) + "' must be a non-negative integer");
+        throw ConfigError("FyXcams config field '" + utf8_from_wide(path) + "." + std::string(key) + "' must be a non-negative integer");
     }
     return static_cast<std::uint64_t>(value->number_value);
 }
@@ -395,7 +395,7 @@ bool bool_field(const JsonValue& object, std::string_view key, bool default_valu
         return default_value;
     }
     if (value->type != JsonValue::Type::boolean) {
-        throw ConfigError("FyxCam config field '" + utf8_from_wide(path) + "." + std::string(key) + "' must be a boolean");
+        throw ConfigError("FyXcams config field '" + utf8_from_wide(path) + "." + std::string(key) + "' must be a boolean");
     }
     return value->boolean_value;
 }
@@ -406,7 +406,7 @@ const JsonValue* object_field(const JsonValue& object, std::string_view key, std
         return nullptr;
     }
     if (value->type != JsonValue::Type::object) {
-        throw ConfigError("FyxCam config field '" + utf8_from_wide(path) + "." + std::string(key) + "' must be an object");
+        throw ConfigError("FyXcams config field '" + utf8_from_wide(path) + "." + std::string(key) + "' must be an object");
     }
     return value;
 }
@@ -490,7 +490,7 @@ PixelFormat parse_pixel_format(std::wstring_view value) {
 InstanceConfig InstanceConfig::make_default(std::wstring_view instance_id) {
     InstanceConfig config;
     config.instance_id = normalize_instance_id(instance_id);
-    config.device_name = L"FyxCam " + config.instance_id;
+    config.device_name = L"FyXcams " + config.instance_id;
     return config;
 }
 
@@ -503,6 +503,11 @@ void InstanceConfig::validate() const {
     } catch (const std::invalid_argument& error) {
         throw ConfigError(error.what());
     }
+    if(source.webcam.exact && source.webcam.device_name_filter.empty())
+        throw ConfigError("Choose the pinned webcam again.");
+    if (source.window.title_hint.find(L'\0')!=std::wstring::npos ||
+        source.window.process_name.find(L'\0')!=std::wstring::npos)
+        throw ConfigError("Window filters cannot contain embedded nulls");
     if (device_name.empty() || device_name.size() > 96) {
         throw ConfigError("deviceName must be 1-96 characters");
     }
@@ -520,13 +525,13 @@ InstanceConfig parse_config_json(std::string_view json_text) {
     expect_object(root, "$");
 
     if (member(root, "schemaVersion") == nullptr || member(root, "instanceId") == nullptr) {
-        throw ConfigError("FyxCam config requires schemaVersion and instanceId");
+        throw ConfigError("FyXcams config requires schemaVersion and instanceId");
     }
 
     InstanceConfig config;
     config.schema_version = static_cast<std::uint32_t>(number_field(root, "schemaVersion", 1, L"$"));
     config.instance_id = string_field(root, "instanceId", L"default", L"$");
-    config.device_name = string_field(root, "deviceName", L"FyxCam " + config.instance_id, L"$");
+    config.device_name = string_field(root, "deviceName", L"FyXcams " + config.instance_id, L"$");
 
     if (const JsonValue* source = object_field(root, "source", L"$")) {
         config.source.type = parse_source_type(string_field(*source, "type", L"monitor", L"source"));
@@ -536,10 +541,15 @@ InstanceConfig parse_config_json(std::string_view json_text) {
         }
         if (const JsonValue* window = object_field(*source, "window", L"source")) {
             config.source.window.hwnd = static_cast<std::uintptr_t>(number_field(*window, "hwnd", 0, L"source.window"));
-            config.source.window.title_hint = string_field(*window, "titleHint", L"", L"source.window");
+            auto& target = config.source.window;
+            target.follow = target.hwnd != 0 || member(*window, "followTitle") != nullptr;
+            target.title_hint = string_field(*window, member(*window, "followTitle") ? "followTitle" : "titleHint", L"", L"source.window");
+            if (member(*window,"followTitle") && (target.hwnd || !string_field(*window,"titleHint",L"",L"source.window").empty()))
+                throw ConfigError("Follow selection conflicts with a legacy target");
             config.source.window.process_name = string_field(*window, "processName", L"", L"source.window");
         }
         if (const JsonValue* webcam = object_field(*source, "webcam", L"source")) {
+            config.source.webcam.exact=bool_field(*webcam,"exact",false,L"source.webcam");
             config.source.webcam.device_name_filter = string_field(*webcam, "deviceNameFilter", L"", L"source.webcam");
         }
     }
@@ -589,11 +599,19 @@ std::string config_to_json(const InstanceConfig& config) {
     output << "      \"deviceName\": \"" << escape_json_string(utf8_from_wide(config.source.monitor.device_name)) << "\"\n";
     output << "    },\n";
     output << "    \"window\": {\n";
-    output << "      \"hwnd\": " << static_cast<std::uint64_t>(config.source.window.hwnd) << ",\n";
-    output << "      \"titleHint\": \"" << escape_json_string(utf8_from_wide(config.source.window.title_hint)) << "\",\n";
+    // Old readers must see an inert window, never a title fallback.
+    const auto& target = config.source.window;
+    output << "      \"hwnd\": 0,\n";
+    if (target.follow || target.hwnd) {
+        output << "      \"titleHint\": \"\",\n";
+        output << "      \"followTitle\": \"" << escape_json_string(utf8_from_wide(target.title_hint)) << "\",\n";
+    } else {
+        output << "      \"titleHint\": \"" << escape_json_string(utf8_from_wide(target.title_hint)) << "\",\n";
+    }
     output << "      \"processName\": \"" << escape_json_string(utf8_from_wide(config.source.window.process_name)) << "\"\n";
     output << "    },\n";
     output << "    \"webcam\": {\n";
+    output << "      \"exact\": " << (config.source.webcam.exact ? "true" : "false") << ",\n";
     output << "      \"deviceNameFilter\": \"" << escape_json_string(utf8_from_wide(config.source.webcam.device_name_filter)) << "\"\n";
     output << "    }\n";
     output << "  },\n";
@@ -622,7 +640,7 @@ std::string config_to_json(const InstanceConfig& config) {
 InstanceConfig load_config_file(const std::filesystem::path& path) {
     std::ifstream input(path, std::ios::binary);
     if (!input) {
-        throw ConfigError("unable to open FyxCam config file: " + path.string());
+        throw ConfigError("unable to open FyXcams config file: " + path.string());
     }
     std::ostringstream contents;
     contents << input.rdbuf();
@@ -646,16 +664,18 @@ void save_config_file(const std::filesystem::path& path, const InstanceConfig& c
     try {
         std::ofstream output(temporary_path, std::ios::binary | std::ios::trunc);
         if (!output) {
-            throw ConfigError("unable to write temporary FyxCam config file: " + temporary_path.string());
+            throw ConfigError("unable to write temporary FyXcams config file: " + temporary_path.string());
         }
         output << config_to_json(config);
         output.close();
         if (!output) {
-            throw ConfigError("unable to flush temporary FyxCam config file: " + temporary_path.string());
+            throw ConfigError("unable to flush temporary FyXcams config file: " + temporary_path.string());
         }
+        if(config_to_json(load_config_file(temporary_path))!=config_to_json(config))
+            throw ConfigError("Saved configuration did not pass verification");
         const DWORD flags = MOVEFILE_WRITE_THROUGH | (mode == ConfigWriteMode::replace ? MOVEFILE_REPLACE_EXISTING : 0);
         if (!MoveFileExW(temporary_path.c_str(), path.c_str(), flags)) {
-            throw ConfigError("unable to save FyxCams config, Win32 error " + std::to_string(GetLastError()));
+            throw ConfigError("unable to save FyXcams config, Win32 error " + std::to_string(GetLastError()));
         }
     } catch (...) {
         std::error_code cleanup_error;

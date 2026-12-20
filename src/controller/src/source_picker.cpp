@@ -1,4 +1,5 @@
 #include "source_picker.hpp"
+#include "fyxcam/common/window_binding.hpp"
 
 #include "memory_frame_writer.hpp"
 #include "inten_theme.hpp"
@@ -26,15 +27,15 @@ constexpr std::size_t kMaxWindows = 12;
 constexpr std::size_t kMaxWebcams = 12;
 
 constexpr int kWindowColumns = 4;
-constexpr int kMargin = 14;
-constexpr int kHeaderHeight = 66;
-constexpr int kSectionLabelHeight = 24;
+constexpr int kMargin = 18;
+constexpr int kHeaderHeight = 82;
+constexpr int kSectionLabelHeight = 30;
 constexpr int kGapX = 12;
 constexpr int kGapY = 12;
-constexpr int kLabelAreaHeight = 42;
-constexpr int kWindowTileWidth = 160;
-constexpr int kWindowThumbHeight = 90;
-constexpr int kBarHeight = 34;
+constexpr int kLabelAreaHeight = 50;
+constexpr int kWindowTileWidth = 174;
+constexpr int kWindowThumbHeight = 98;
+constexpr int kBarHeight = 38;
 constexpr int kMonitorMaxThumbHeight = 190;
 constexpr int kMonitorSingleMaxThumbHeight = 200;
 constexpr int kClientWidth = kMargin * 2 + kWindowColumns * kWindowTileWidth + (kWindowColumns - 1) * kGapX;
@@ -44,14 +45,14 @@ constexpr int kTileIdBase = 1000;
 constexpr UINT_PTR kPickerTimerId = 1;
 constexpr UINT kPickerTimerMs = 200;
 constexpr UINT_PTR kHoverTimerId = 2;
-constexpr UINT kHoverTimerMs = 30;
+constexpr UINT kHoverTimerMs = 60;
 
-constexpr ULONGLONG kHoverDelayMs = 1000;
-constexpr double kFadeMs = 500.0;
+constexpr ULONGLONG kHoverDelayMs = 650;
+constexpr double kFadeMs = 180.0;
 constexpr int kTooltipMaxWidth = 480;
 constexpr int kTooltipMaxHeight = 270;
 constexpr int kTooltipPadding = 4;
-constexpr int kTooltipCaptionHeight = 24;
+constexpr int kTooltipCaptionHeight = 32;
 
 constexpr DWORD kPickerWindowExStyle = WS_EX_TOOLWINDOW;
 constexpr DWORD kPickerWindowStyle = WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_VSCROLL | WS_CLIPCHILDREN;
@@ -68,6 +69,7 @@ struct MonitorInfo {
 };
 
 struct WindowInfo {
+    std::shared_ptr<WindowBinding> binding;
     HWND hwnd = nullptr;
     std::wstring title;
     int width = 0;
@@ -108,6 +110,8 @@ struct PickerEntry {
     std::wstring label;
     std::uint32_t monitor_index = 0;
     std::wstring monitor_device_name;
+    std::shared_ptr<WindowBinding> binding;
+    ULONGLONG started_at{};
     HWND window_hwnd = nullptr;
     std::wstring window_title;
     std::wstring webcam_name;
@@ -117,6 +121,8 @@ struct PickerEntry {
 
     // Phone Link cameras wake the paired phone, so they only open after the
     // user explicitly activates them from the tile.
+    std::uint64_t painted_frame=0;
+    bool current = false;
     bool activated = false;
     bool started = false;
 
@@ -199,6 +205,8 @@ std::vector<WindowInfo> enumerate_windows() {
             wcscmp(class_name, L"Windows.UI.Core.CoreWindow") == 0) {
             return TRUE;
         }
+        if(context->output->size()>=kMaxWindows) return FALSE;
+        auto binding=bind_window(hwnd);
         const int length = GetWindowTextLengthW(hwnd);
         if (length < 3) {
             return TRUE;
@@ -207,8 +215,9 @@ std::vector<WindowInfo> enumerate_windows() {
         GetWindowTextW(hwnd, title.data(), length + 1);
         title.resize(length);
         RECT rect{};
-        GetWindowRect(hwnd, &rect);
-        context->output->push_back(WindowInfo{hwnd, title, rect.right - rect.left, rect.bottom - rect.top});
+        if (FAILED(DwmGetWindowAttribute(hwnd,DWMWA_EXTENDED_FRAME_BOUNDS,&rect,sizeof(rect))))
+            GetWindowRect(hwnd,&rect);
+        context->output->push_back(WindowInfo{binding, hwnd, title, rect.right - rect.left, rect.bottom - rect.top});
         return TRUE;
     }, reinterpret_cast<LPARAM>(&context));
     return result;
@@ -225,8 +234,10 @@ std::vector<std::unique_ptr<PickerEntry>> enumerate_picker_entries() {
         const MonitorInfo& monitor = monitors[i];
         auto entry = std::make_unique<PickerEntry>();
         entry->type = CaptureSourceType::monitor;
-        entry->kind = L"Monitor";
-        entry->label = std::to_wstring(monitor.index) + L" · " +
+        DISPLAY_DEVICEW device{sizeof(device)};
+        entry->kind=EnumDisplayDevicesW(monitor.device_name.c_str(),0,&device,0) ?
+            device.DeviceString : L"Monitor";
+        entry->label = (monitor.device_name.starts_with(L"\\\\.\\") ? monitor.device_name.substr(4) : monitor.device_name) + L" · " +
                        std::to_wstring(monitor.width) + L"x" + std::to_wstring(monitor.height) +
                        (monitor.primary ? L" · primary" : L"");
         entry->monitor_index = monitor.index;
@@ -243,6 +254,8 @@ std::vector<std::unique_ptr<PickerEntry>> enumerate_picker_entries() {
         entry->kind = L"Window";
         entry->label = window.title;
         entry->window_hwnd = window.hwnd;
+        entry->binding=window.binding;
+        if (!entry->binding) entry->error=L"Cannot verify window";
         entry->window_title = window.title;
         entry->source_width = window.width;
         entry->source_height = window.height;
@@ -271,11 +284,23 @@ int monitor_columns(std::size_t count) {
 
 class SourcePickerWindow {
 public:
-    SourcePickerWindow(HWND owner, SourcePickerCallback callback, void* context)
+    SourcePickerWindow(HWND owner, SourcePickerCallback callback, void* context, const SourcePickerSelection& current)
         : owner_(owner), callback_(callback), callback_context_(context) {
         dpi_ = owner ? GetDpiForWindow(owner) : GetDpiForSystem();
+#ifdef FYX_STUDIO_FIXTURE
+        // No desktop thumbnails or hardware access in the automated picker.
+        auto fixture=std::make_unique<PickerEntry>();
+        fixture->monitor_device_name=current.monitor_device_name;
+        fixture->label=L"Fixture";
+        entries_.push_back(std::move(fixture));
+#else
         entries_ = enumerate_picker_entries();
+#endif
         for (const auto& entry : entries_) {
+            entry->current=(!current.monitor_device_name.empty() && current.monitor_device_name==entry->monitor_device_name)
+                || (current.window_hwnd && current.window_hwnd==reinterpret_cast<std::uintptr_t>(entry->window_hwnd)
+                    && current.binding && verify_window(current.binding->proof))
+                || (!current.webcam_name.empty() && current.webcam_name==entry->webcam_name);
             switch (entry->type) {
             case CaptureSourceType::monitor: ++monitor_count_; break;
             case CaptureSourceType::window: ++window_count_; break;
@@ -285,7 +310,7 @@ public:
         compute_layout();
     }
 
-    int client_width() const { return inten::px(kClientWidth,dpi_); }
+    int client_width() const { return inten::px(layout_width_,dpi_); }
     int client_height() const { return inten::px(client_height_,dpi_); }
 
     RECT window_bounds() const {
@@ -295,6 +320,7 @@ public:
         desired.right+=GetSystemMetricsForDpi(SM_CXVSCROLL,dpi_);
         MONITORINFO mi{sizeof(mi)};
         if (GetMonitorInfoW(MonitorFromWindow(hwnd_?hwnd_:owner_,MONITOR_DEFAULTTONEAREST),&mi)) {
+            desired.right=desired.left+(std::min)(desired.right-desired.left,mi.rcWork.right-mi.rcWork.left-16);
             desired.bottom=desired.top+(std::min)(desired.bottom-desired.top,mi.rcWork.bottom-mi.rcWork.top-16);
         }
         return desired;
@@ -309,10 +335,21 @@ public:
             inten::style_scrollbar(hwnd_, true);
             create_fonts();
             create_controls();
+#ifndef FYX_STUDIO_FIXTURE
             SetTimer(hwnd_, kPickerTimerId, kPickerTimerMs, nullptr);
+#endif
             SetTimer(hwnd_, kHoverTimerId, kHoverTimerMs, nullptr);
             return 0;
 
+        case WM_ERASEBKGND: return 1;
+        case WM_PAINT: {
+            PAINTSTRUCT ps{};
+            HDC dc=BeginPaint(hwnd_,&ps);
+            inten::fill(dc,ps.rcPaint,inten::blackheart);
+            inten::material_banner(dc,inten::rect(0,-scroll_y_,layout_width_,70,dpi_));
+            EndPaint(hwnd_,&ps);
+            return 0;
+        }
         case WM_SIZE:
             update_scroll();
             apply_layout();
@@ -336,16 +373,41 @@ public:
             create_fonts();
             const RECT* suggested=reinterpret_cast<const RECT*>(lparam);
             SetWindowPos(hwnd_,nullptr,suggested->left,suggested->top,suggested->right-suggested->left,suggested->bottom-suggested->top,SWP_NOZORDER|SWP_NOACTIVATE);
-            resize_window_to_client(); update_scroll(); apply_layout();
+            relayout();
+            return 0;
+        }
+        case WM_SETTINGCHANGE:
+        case WM_DISPLAYCHANGE: {
+            relayout();
             return 0;
         }
         case WM_CTLCOLORSTATIC:
         case WM_CTLCOLORBTN: {
             HDC dc=reinterpret_cast<HDC>(wparam);
-            SetTextColor(dc,inten::ivory); SetBkMode(dc,TRANSPARENT);
+            HWND child=reinterpret_cast<HWND>(lparam);
+            const bool title=child==heading_ || child==subtitle_;
+            SetTextColor(dc,title?inten::ivory:inten::flare); SetBkMode(dc,TRANSPARENT);
+            if (title) {
+                RECT part{}; GetWindowRect(child,&part);
+                MapWindowPoints(nullptr,hwnd_,reinterpret_cast<POINT*>(&part),2);
+                auto area=inten::rect(0,-scroll_y_,layout_width_,70,dpi_);
+                OffsetRect(&area,-part.left,-part.top);
+                inten::material_banner(dc,area);
+                return reinterpret_cast<LRESULT>(GetStockObject(NULL_BRUSH));
+            }
             return reinterpret_cast<LRESULT>(inten::background_brush());
         }
 
+        case WM_APP+43:
+            for(auto& entry:entries_) {
+                if(g_workers.load()>=3) break;
+                if(!entry->started || (entry->error.empty() && entry->writer->frame_index())) continue;
+                stop_entry(*entry);
+                entry->writer=std::make_shared<MemoryFrameWriter>();
+                entry->painted_frame=0;
+                start_entry(*entry);
+            }
+            return 0;
         case WM_TIMER:
             if (wparam == kPickerTimerId) {
                 on_timer();
@@ -371,8 +433,16 @@ public:
         case WM_COMMAND: {
             const int id = LOWORD(wparam);
             const int notification = HIWORD(wparam);
+            if (notification==BN_SETFOCUS && (id==IDCANCEL || id==kToggleButtonId)) {
+                RECT client{}; GetClientRect(hwnd_,&client);
+                const int page=MulDiv(client.bottom,96,dpi_);
+                if (id==IDCANCEL && scroll_y_>0) scroll_to(0);
+                if (id==kToggleButtonId && (bar_y_<scroll_y_ || bar_y_+kBarHeight>scroll_y_+page))
+                    scroll_to(bar_y_-kMargin);
+                return 0;
+            }
             if (id == IDCANCEL && notification == BN_CLICKED) {
-                DestroyWindow(hwnd_);
+                SendMessageW(hwnd_,WM_CLOSE,0,0);
                 return 0;
             }
             if (id == kToggleButtonId && notification == BN_CLICKED) {
@@ -392,9 +462,14 @@ public:
             return 0;
         }
 
-        case WM_CLOSE:
+        case WM_CLOSE: {
+            const auto callback=callback_;
+            auto context=callback_context_;
+            callback_=nullptr;
             DestroyWindow(hwnd_);
+            if(callback) callback(context,PickerResult::cancelled,{});
             return 0;
+        }
 
         case WM_DESTROY:
             shutdown();
@@ -430,17 +505,17 @@ public:
         if (shown_index_ >= 0 && shown_index_ < static_cast<int>(entries_.size())) {
             PickerEntry& entry = *entries_[static_cast<std::size_t>(shown_index_)];
             const RECT image{kTooltipPadding, kTooltipPadding, width - kTooltipPadding,
-                             height - kTooltipPadding - kTooltipCaptionHeight};
+                             height - kTooltipPadding - inten::px(kTooltipCaptionHeight,dpi_)};
             SetBkMode(dc, TRANSPARENT);
             HFONT old_font = static_cast<HFONT>(SelectObject(dc, font_));
             if (!draw_frame(dc, entry, image)) {
                 RECT message = image;
                 SetTextColor(dc, entry.error.empty() ? inten::ash : inten::danger);
-                const std::wstring text = entry.error.empty() ? L"waiting for frames..." : entry.error;
+                const std::wstring text = entry.error.empty() ? L"Waiting for frames…" : entry.error;
                 DrawTextW(dc, text.c_str(), -1, &message, DT_CENTER | DT_VCENTER | DT_WORDBREAK | DT_NOPREFIX);
             }
             SetTextColor(dc, inten::ivory);
-            RECT caption{kTooltipPadding + 2, height - kTooltipCaptionHeight - 1, width - kTooltipPadding - 2, height - 2};
+            RECT caption{kTooltipPadding + 2, height - inten::px(kTooltipCaptionHeight,dpi_) - 1, width - kTooltipPadding - 2, height - 2};
             DrawTextW(dc, entry.label.c_str(), -1, &caption,
                       DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
             SelectObject(dc, old_font);
@@ -463,9 +538,9 @@ private:
 
     void create_fonts() {
         HFONT old=font_, old_heading=heading_font_, old_mono=mono_font_;
-        font_=inten::make_font(dpi_,13);
-        heading_font_=inten::make_font(dpi_,21,FW_BOLD);
-        mono_font_=inten::make_font(dpi_,12,FW_SEMIBOLD,L"Consolas");
+        font_=inten::make_font(dpi_,14,FW_MEDIUM);
+        heading_font_=inten::make_font(dpi_,22,FW_SEMIBOLD);
+        mono_font_=inten::make_font(dpi_,13,FW_SEMIBOLD);
         if (heading_) SendMessageW(heading_,WM_SETFONT,reinterpret_cast<WPARAM>(heading_font_),TRUE);
         for (HWND label : {subtitle_,monitors_label_,windows_label_}) if (label) SendMessageW(label,WM_SETFONT,reinterpret_cast<WPARAM>(mono_font_),TRUE);
         for (HWND button : {toggle_button_, cancel_button_}) {
@@ -483,20 +558,34 @@ private:
     }
 
     void scroll_to(int y) {
-        scroll_y_=y; update_scroll(); hide_tooltip_now(); apply_layout(); InvalidateRect(hwnd_,nullptr,TRUE);
+        const int previous=scroll_y_;
+        scroll_y_=y; update_scroll();
+        if (previous==scroll_y_) return;
+        hide_tooltip_now(); apply_layout();
+        RedrawWindow(hwnd_,nullptr,nullptr,RDW_INVALIDATE|RDW_ALLCHILDREN|RDW_ERASE);
     }
 
     // Assigns every tile its geometry. Monitors fill the full width, evenly,
     // so fewer monitors mean larger tiles; windows use a fixed grid below;
     // webcams sit in a collapsible section at the bottom.
+    int layout_width_=kClientWidth;
+    int columns_=kWindowColumns;
     void compute_layout() {
-        const int content_width = kClientWidth - kMargin * 2;
+        MONITORINFO mi{sizeof(mi)};
+        if(GetMonitorInfoW(MonitorFromWindow(hwnd_?hwnd_:owner_,MONITOR_DEFAULTTONEAREST),&mi)) {
+            RECT frame{};
+            AdjustWindowRectExForDpi(&frame,kPickerWindowStyle,FALSE,kPickerWindowExStyle,dpi_);
+            const int available=mi.rcWork.right-mi.rcWork.left-16-(frame.right-frame.left)-GetSystemMetricsForDpi(SM_CXVSCROLL,dpi_);
+            layout_width_=std::clamp(MulDiv(available,96,dpi_)-1,2*kMargin+1,kClientWidth);
+        }
+        columns_=std::clamp((layout_width_-2*kMargin+kGapX)/(kWindowTileWidth+kGapX),1,kWindowColumns);
+        const int content_width = layout_width_ - kMargin * 2;
         int y = kHeaderHeight;
 
         if (monitor_count_ > 0) {
             monitors_label_y_ = y;
             y += kSectionLabelHeight;
-            const int columns = monitor_columns(monitor_count_);
+            const int columns = (std::min)(columns_,static_cast<int>(monitor_columns(monitor_count_)));
             std::size_t index = 0;
             while (index < monitor_count_) {
                 const int in_row = static_cast<int>((std::min)(static_cast<std::size_t>(columns), monitor_count_ - index));
@@ -536,33 +625,33 @@ private:
     int place_small_grid(std::size_t first, std::size_t count, int y) {
         for (std::size_t i = 0; i < count; ++i) {
             PickerEntry& entry = *entries_[first + i];
-            const int row = static_cast<int>(i / kWindowColumns);
-            const int column = static_cast<int>(i % kWindowColumns);
+            const int row = static_cast<int>(i / columns_);
+            const int column = static_cast<int>(i % columns_);
             entry.x = kMargin + column * (kWindowTileWidth + kGapX);
             entry.y = y + row * (kWindowThumbHeight + kLabelAreaHeight + kGapY);
-            entry.w = kWindowTileWidth;
+            entry.w = (std::min)(kWindowTileWidth,layout_width_-2*kMargin);
             entry.thumb_h = kWindowThumbHeight;
             entry.h = kWindowThumbHeight + kLabelAreaHeight;
         }
-        const int rows = static_cast<int>((count + kWindowColumns - 1) / kWindowColumns);
+        const int rows = static_cast<int>((count + columns_ - 1) / columns_);
         return y + rows * (kWindowThumbHeight + kLabelAreaHeight + kGapY);
     }
 
     void apply_layout() {
         auto move=[&](HWND child,int x,int y,int w,int h) {
-            if (child) MoveWindow(child,inten::px(x,dpi_),inten::px(y-scroll_y_,dpi_),inten::px(w,dpi_),inten::px(h,dpi_),TRUE);
+            if (child) MoveWindow(child,inten::px(x,dpi_),inten::px(y-scroll_y_,dpi_),inten::px(w,dpi_),inten::px(h,dpi_),FALSE);
         };
-        move(heading_,kMargin,9,kClientWidth-2*kMargin-90,28);
-        move(cancel_button_,kClientWidth-kMargin-76,9,76,28);
-        move(subtitle_,kMargin,40,kClientWidth-2*kMargin,20);
+        move(heading_,kMargin,9,layout_width_-2*kMargin-90,28);
+        move(cancel_button_,layout_width_-kMargin-92,18,92,34);
+        move(subtitle_,kMargin,40,layout_width_-2*kMargin-108,20);
         if (monitors_label_ != nullptr) {
-            move(monitors_label_,kMargin,monitors_label_y_,kClientWidth-kMargin*2,kSectionLabelHeight-2);
+            move(monitors_label_,kMargin,monitors_label_y_,layout_width_-kMargin*2,kSectionLabelHeight-2);
         }
         if (windows_label_ != nullptr) {
-            move(windows_label_,kMargin,windows_label_y_,kClientWidth-kMargin*2,kSectionLabelHeight-2);
+            move(windows_label_,kMargin,windows_label_y_,layout_width_-kMargin*2,kSectionLabelHeight-2);
         }
         if (toggle_button_ != nullptr) {
-            move(toggle_button_,kMargin,bar_y_,kClientWidth-kMargin*2,kBarHeight);
+            move(toggle_button_,kMargin,bar_y_,layout_width_-kMargin*2,kBarHeight);
         }
         for (std::size_t i = 0; i < entries_.size(); ++i) {
             PickerEntry& entry = *entries_[i];
@@ -583,17 +672,17 @@ private:
         HINSTANCE instance = reinterpret_cast<HINSTANCE>(GetWindowLongPtrW(hwnd_, GWLP_HINSTANCE));
         heading_=make_label(L"Choose a source",instance);
         SendMessageW(heading_,WM_SETFONT,reinterpret_cast<WPARAM>(heading_font_),TRUE);
-        cancel_button_ = CreateWindowExW(0, L"BUTTON", L"Cancel", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
+        cancel_button_ = CreateWindowExW(0, L"BUTTON", L"Cancel", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW | BS_NOTIFY,
             0, 0, 1, 1, hwnd_, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDCANCEL)), instance, nullptr);
         SendMessageW(cancel_button_, WM_SETFONT, reinterpret_cast<WPARAM>(font_), TRUE);
         inten::watch_hover(cancel_button_);
-        subtitle_=make_label(L"FYX  /  SIGNAL ACQUISITION    ·    Select a live tile to route it",instance);
+        subtitle_=make_label(L"Select a source or hover over a window for a larger preview.",instance);
 
         if (monitor_count_ > 0) {
-            monitors_label_ = make_label(L"01  /  MONITORS", instance);
+            monitors_label_ = make_label(L"Monitors", instance);
         }
         if (window_count_ > 0) {
-            windows_label_ = make_label(L"02  /  WINDOWS", instance);
+            windows_label_ = make_label(L"Windows", instance);
         }
 
         for (std::size_t i = 0; i < entries_.size(); ++i) {
@@ -604,12 +693,15 @@ private:
                 0, 0, 10, 10,
                 hwnd_, reinterpret_cast<HMENU>(static_cast<intptr_t>(kTileIdBase + i)),
                 instance, nullptr);
+            if (is_webcam) {
+                SetWindowTextW(entries_[i]->tile,(entries_[i]->label+L" · Activate webcam preview").c_str());
+            }
             inten::watch_hover(entries_[i]->tile);
         }
 
         if (webcam_count() > 0) {
             toggle_button_ = CreateWindowExW(
-                0, L"BUTTON", L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
+                0, L"BUTTON", L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW | BS_NOTIFY,
                 0, 0, 10, 10,
                 hwnd_, reinterpret_cast<HMENU>(static_cast<intptr_t>(kToggleButtonId)),
                 instance, nullptr);
@@ -634,7 +726,7 @@ private:
         const std::wstring count = std::to_wstring(webcam_count());
         const std::wstring text = webcams_expanded_
             ? L"Hide webcams (" + count + L")  \u25B2"
-            : L"Show webcams (" + count + L") - activates all  \u25BC";
+            : L"Show webcams (" + count + L")  ·  Click a tile to preview  \u25BC";
         SetWindowTextW(toggle_button_, text.c_str());
     }
 
@@ -644,9 +736,21 @@ private:
         MONITORINFO mi{sizeof(mi)};
         int y=current.top;
         if (GetMonitorInfoW(MonitorFromWindow(hwnd_,MONITOR_DEFAULTTONEAREST),&mi)) {
+            current.left=std::clamp(current.left,mi.rcWork.left,(std::max)(mi.rcWork.left,mi.rcWork.right-(desired.right-desired.left)));
             y=static_cast<int>((std::clamp)(current.top,mi.rcWork.top,(std::max)(mi.rcWork.top,mi.rcWork.bottom-(desired.bottom-desired.top))));
         }
         SetWindowPos(hwnd_,nullptr,current.left,y,desired.right-desired.left,desired.bottom-desired.top,SWP_NOZORDER|SWP_NOACTIVATE);
+    }
+
+    void relayout() {
+        hide_tooltip_now();
+        compute_layout();
+        resize_window_to_client();
+        update_scroll();
+        apply_layout();
+        HWND focused=GetFocus();
+        if(focused && IsChild(hwnd_,focused))
+            SendMessageW(hwnd_,WM_COMMAND,MAKEWPARAM(GetDlgCtrlID(focused),BN_SETFOCUS),reinterpret_cast<LPARAM>(focused));
     }
 
     void toggle_webcams() {
@@ -656,10 +760,11 @@ private:
             ShowWindow(entry.tile, webcams_expanded_ ? SW_SHOW : SW_HIDE);
             if (!webcams_expanded_) {
                 stop_entry(entry);
-                entry.writer->clear();
+                entry.writer = std::make_shared<MemoryFrameWriter>();
                 entry.error.clear();
                 entry.started = false;
                 entry.activated = false;
+                if (entry.type==CaptureSourceType::webcam) SetWindowTextW(entry.tile,(entry.label+L" · Activate webcam preview").c_str());
             }
         }
         hide_tooltip_now();
@@ -667,12 +772,17 @@ private:
         compute_layout();
         resize_window_to_client();
         update_scroll(); apply_layout();
-        InvalidateRect(hwnd_, nullptr, TRUE);
+        RedrawWindow(hwnd_,nullptr,nullptr,RDW_INVALIDATE|RDW_ALLCHILDREN|RDW_ERASE);
     }
 
     bool start_entry(PickerEntry& entry) {
+        if(entry.type==CaptureSourceType::window && !entry.binding) {
+            entry.error=L"Window unavailable";
+            return false;
+        }
         entry.error.clear();
         entry.started = true;
+        entry.started_at=GetTickCount64();
 
         InstanceConfig config = InstanceConfig::make_default(L"picker");
         config.source.type = entry.type;
@@ -692,11 +802,14 @@ private:
             config.output.height = static_cast<std::uint32_t>(size.h);
             config.source.window.hwnd = reinterpret_cast<std::uintptr_t>(entry.window_hwnd);
             config.source.window.title_hint = entry.window_title;
+            config.source.window.follow=true;
+            config.source.window.binding=entry.binding;
             break;
         }
         case CaptureSourceType::webcam:
             config.output.width = 320;
             config.output.height = 180;
+            config.source.webcam.exact=true;
             config.source.webcam.device_name_filter = entry.webcam_name;
             break;
         }
@@ -709,10 +822,18 @@ private:
         ++g_workers;
         std::thread([slot, config, type] {
             std::wstring error;
+            {
+                std::lock_guard lock(slot->mutex);
+                if(slot->cancelled) { --g_workers; return; }
+            }
             auto session = capture::create_capture_session(config, *slot->writer, error);
             if (session == nullptr) {
                 fail_slot(*slot, unavailable_text(type));
             } else {
+                {
+                    std::lock_guard lock(slot->mutex);
+                    if(slot->cancelled) { --g_workers; return; }
+                }
                 const HRESULT hr = session->start();
                 if (FAILED(hr)) {
                     wchar_t code[32]{};
@@ -767,15 +888,14 @@ private:
     }
 
     void start_next_webcam_entry() {
-        // Webcams stay completely idle until the section is expanded, and
-        // Phone Link cameras additionally wait for an explicit click. Devices
+        // All webcams require explicit activation, including Phone Link. Devices
         // open one per tick so the UI never blocks on a long enumeration.
         if (!webcams_expanded_) {
             return;
         }
         for (std::size_t i = webcam_begin(); i < entries_.size(); ++i) {
             PickerEntry& entry = *entries_[i];
-            if (entry.started || (entry.phone_camera && !entry.activated)) {
+            if (entry.started || !entry.activated) {
                 continue;
             }
             start_entry(entry);
@@ -808,16 +928,22 @@ private:
             }
             if (stop) {
                 entry->error = error;
+                InvalidateRect(entry->tile,nullptr,FALSE);
                 stop_entry(*entry);
             }
         }
     }
     void on_timer() {
-        start_next_non_webcam_entry();
-        start_next_webcam_entry();
+        if(g_workers.load()<3) start_next_non_webcam_entry();
+        if(g_workers.load()<3) start_next_webcam_entry();
         update_failures();
+        RECT visible{};
+        GetClientRect(hwnd_,&visible);
+        const int bottom=scroll_y_+MulDiv(visible.bottom,96,dpi_);
         for (const auto& entry : entries_) {
-            if (entry->tile != nullptr) {
+            if (entry->y<bottom && entry->tile && IsWindowVisible(entry->tile) && entry->y+entry->h>scroll_y_ &&
+                (entry->writer->frame_index()!=entry->painted_frame ||
+                (entry->started && !entry->painted_frame && GetTickCount64()-entry->started_at<3500))) {
                 InvalidateRect(entry->tile, nullptr, FALSE);
             }
         }
@@ -826,7 +952,7 @@ private:
     // Draws the newest frame letterboxed into `area`; returns false if there
     // is no frame yet.
     bool draw_frame(HDC dc, PickerEntry& entry, const RECT& area) {
-        std::vector<std::uint8_t> pixels;
+        auto& pixels=frame_buffer_;
         std::uint32_t width = 0;
         std::uint32_t height = 0;
         if (!entry.error.empty() || !entry.writer->grab_frame(pixels, width, height) || width == 0 || height == 0) {
@@ -842,9 +968,20 @@ private:
 
         const double area_w = static_cast<double>(area.right - area.left);
         const double area_h = static_cast<double>(area.bottom - area.top);
-        const double scale = (std::min)(area_w / width, area_h / height);
-        const int draw_w = static_cast<int>(width * scale);
-        const int draw_h = static_cast<int>(height * scale);
+        // The transport dimensions can stay fixed when a source changes aspect.
+        SourceSize native{};
+        if (entry.slot) {
+            std::lock_guard lock(entry.slot->mutex);
+            if (entry.slot->session) native=entry.slot->session->source_size();
+        }
+        if (!native.width || !native.height) native={width,height};
+        else if (entry.type==CaptureSourceType::window) {
+            entry.source_width=int(native.width);
+            entry.source_height=int(native.height);
+        }
+        const double scale = (std::min)(area_w / native.width, area_h / native.height);
+        const int draw_w = static_cast<int>(native.width * scale);
+        const int draw_h = static_cast<int>(native.height * scale);
         const int draw_x = area.left + static_cast<int>((area_w - draw_w) / 2);
         const int draw_y = area.top + static_cast<int>((area_h - draw_h) / 2);
         SetStretchBltMode(dc, HALFTONE);
@@ -856,12 +993,16 @@ private:
 
     void paint_tile(const DRAWITEMSTRUCT& item, int index) {
         PickerEntry& entry = *entries_[static_cast<std::size_t>(index)];
-        HDC dc = item.hDC;
+        entry.painted_frame=entry.writer->frame_index();
         RECT tile_rect = item.rcItem;
-        const bool hot=inten::hovered(item.hwndItem) || (item.itemState & ODS_FOCUS);
+        inten::Buffer buffer(item.hDC,tile_rect);
+        HDC dc=buffer.dc;
+        const bool hot=inten::hovered(item.hwndItem) || (item.itemState & (ODS_FOCUS|ODS_SELECTED));
+        const bool highlighted=hot || entry.current;
         inten::fill(dc,tile_rect,inten::blackheart);
-        inten::clipped_panel(dc,tile_rect,hot?inten::bloodglass:inten::panel,hot?inten::relic:inten::seam,inten::px(5,dpi_));
-        const int pad=inten::px(2,dpi_);
+        inten::clipped_panel(dc,tile_rect,hot?inten::drag_tint:entry.current?inten::bloodglass:inten::panel,
+                             highlighted?inten::relic:inten::seam,inten::px(5,dpi_));
+        const int pad=inten::px(5,dpi_);
         RECT image_rect{pad,pad,tile_rect.right-pad,inten::px(entry.thumb_h,dpi_)};
         inten::fill(dc,image_rect,inten::blackheart);
 
@@ -874,22 +1015,36 @@ private:
             text_rect.right -= inten::px(6,dpi_);
             std::wstring status = entry.error;
             if (status.empty()) {
-                if (entry.phone_camera && !entry.activated) {
-                    status = L"Phone camera - click to activate preview";
+                if (entry.type==CaptureSourceType::webcam && !entry.activated) {
+                    status = entry.phone_camera ? L"Phone Link\nActivate preview" : L"Activate preview";
                 } else {
-                    status = entry.type == CaptureSourceType::webcam ? L"starting webcam..." : L"waiting for frames...";
+                    const auto elapsed=GetTickCount64()-entry.started_at;
+                    if(entry.started && elapsed>=3000) status=L"No frames yet · F5 to retry";
+                    else status=L"◫  Loading"+std::wstring(inten::motion_enabled()?1+(GetTickCount64()/400)%3:1,L'.');
                 }
             }
             SetTextColor(dc, entry.error.empty() ? inten::ash : inten::danger);
-            DrawTextW(dc, status.c_str(), -1, &text_rect,
-                      DT_CENTER | DT_VCENTER | DT_WORDBREAK | DT_NOPREFIX);
+            RECT measure=text_rect;
+            DrawTextW(dc,status.c_str(),-1,&measure,DT_CALCRECT|DT_WORDBREAK|DT_NOPREFIX);
+            text_rect.top+=std::max<LONG>(0,(text_rect.bottom-measure.bottom)/2);
+            if (entry.phone_camera && !entry.activated) SetTextColor(dc,inten::flare);
+            DrawTextW(dc,status.c_str(),-1,&text_rect,DT_CENTER|DT_WORDBREAK|DT_NOPREFIX|DT_END_ELLIPSIS);
         }
 
-        inten::border(dc,image_rect,hot?inten::relic:inten::seam);
-        RECT kind_rect=inten::rect(8,entry.thumb_h+3,entry.w-16,17,dpi_);
-        inten::text(dc,entry.kind,kind_rect,mono_font_,hot?inten::flare:inten::relic);
-        RECT label_rect=inten::rect(8,entry.thumb_h+20,entry.w-16,19,dpi_);
-        inten::text(dc,entry.label,label_rect,font_,inten::ivory);
+        inten::border(dc,image_rect,highlighted?inten::relic:inten::seam);
+        auto title=inten::rect(10,entry.thumb_h+4,entry.w-20,21,dpi_);
+        inten::text(dc,entry.label,title,font_,inten::ivory);
+        auto subtitle=inten::rect(10,entry.thumb_h+25,entry.w-20,19,dpi_);
+        auto detail=entry.kind;
+        if (!entry.error.empty()) detail=L"Unavailable";
+        else if (entry.type==CaptureSourceType::window)
+            detail=std::to_wstring(entry.source_width)+L" × "+std::to_wstring(entry.source_height);
+        if (entry.current) {
+            inten::text(dc,L"Current",subtitle,mono_font_,inten::flare,DT_RIGHT|DT_SINGLELINE|DT_VCENTER);
+            subtitle.right-=inten::px(54,dpi_);
+            if (entry.phone_camera && entry.error.empty()) detail=L"Phone Link";
+        }
+        inten::text(dc,detail,subtitle,mono_font_,entry.error.empty()?inten::flare:inten::danger);
         if (item.itemState & ODS_FOCUS) inten::focus(dc,tile_rect,dpi_);
 
         SelectObject(dc, old_font);
@@ -923,8 +1078,8 @@ private:
             inner.w = (std::max)(inner.w, 240);
             inner.h = (std::max)(inner.h, 135);
         }
-        const int width = inner.w + kTooltipPadding * 2;
-        const int height = inner.h + kTooltipPadding * 2 + kTooltipCaptionHeight;
+        int width = inten::px(inner.w,dpi_) + kTooltipPadding * 2;
+        int height = inten::px(inner.h+kTooltipCaptionHeight,dpi_) + kTooltipPadding * 2;
 
         POINT cursor{};
         GetCursorPos(&cursor);
@@ -933,6 +1088,8 @@ private:
         GetMonitorInfoW(MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST), &monitor_info);
         const RECT work = monitor_info.rcWork;
 
+        width=std::min(width,int(work.right-work.left));
+        height=std::min(height,int(work.bottom-work.top));
         int x = cursor.x - width / 2;
         int y = cursor.y - height - 20;
         if (y < work.top) {
@@ -961,6 +1118,10 @@ private:
         if (tooltip_hwnd_ == nullptr) {
             return;
         }
+        if (GetForegroundWindow()!=hwnd_ || IsIconic(hwnd_) || !IsWindowVisible(hwnd_)) {
+            if (shown_index_!=kNoIndex || hover_index_!=kNoIndex) hide_tooltip_now();
+            return;
+        }
         const ULONGLONG now = GetTickCount64();
         const double elapsed_ms = last_hover_tick_ms_ == 0 ? kHoverTimerMs : static_cast<double>(now - last_hover_tick_ms_);
         last_hover_tick_ms_ = now;
@@ -971,7 +1132,7 @@ private:
             hover_start_ms_ = now;
         }
 
-        // Fade in after a steady 1s hover; if the cursor moves to another
+        // Fade in after a steady hover; if the cursor moves to another
         // tile (or away), fade the current tooltip out first.
         bool want_visible = hovered != kNoIndex && now - hover_start_ms_ >= kHoverDelayMs;
         if (shown_index_ != kNoIndex && shown_index_ != hovered) {
@@ -989,7 +1150,9 @@ private:
             return;
         }
 
-        const double step = 255.0 * elapsed_ms / kFadeMs;
+        if (want_visible && tooltip_alpha_==255.0 &&
+            entries_[static_cast<std::size_t>(shown_index_)]->writer->frame_index()==last_tooltip_frame_) return;
+        const double step = inten::motion_enabled()?255.0*elapsed_ms/kFadeMs:255.0;
         tooltip_alpha_ += want_visible ? step : -step;
         tooltip_alpha_ = (std::min)(255.0, (std::max)(0.0, tooltip_alpha_));
         if (tooltip_alpha_ <= 0.0 && !want_visible) {
@@ -1008,10 +1171,17 @@ private:
 
     void click_tile(int index) {
         PickerEntry& entry = *entries_[static_cast<std::size_t>(index)];
-        if (entry.phone_camera && !entry.activated) {
+        if (entry.type==CaptureSourceType::webcam && !entry.activated) {
+            static bool accepted=false;
+            if(!accepted) {
+                if(MessageBoxW(hwnd_,L"Windows may request webcam access. This tile opens only the chosen camera for local preview. Start camera makes its feed available to other apps.",
+                    L"Preview this webcam?",MB_OKCANCEL|MB_DEFBUTTON2|MB_ICONINFORMATION)!=IDOK) return;
+                accepted=true;
+            }
             // First click only wakes the phone camera preview; a second click
             // on the live tile selects it.
             entry.activated = true;
+            SetWindowTextW(entry.tile,entry.label.c_str());
             InvalidateRect(entry.tile, nullptr, FALSE);
             return;
         }
@@ -1022,6 +1192,12 @@ private:
         if (selecting_) {
             return;
         }
+        const auto& choice=*entries_[static_cast<size_t>(index)];
+        if (choice.type==CaptureSourceType::window &&
+            (!choice.binding || !verify_window(choice.binding->proof))) {
+            MessageBoxW(hwnd_,L"This window is unavailable. Reopen Browse and select an accessible window.",L"Window changed",MB_OK|MB_ICONWARNING);
+            return;
+        }
         selecting_ = true;
 
         const PickerEntry& entry = *entries_[static_cast<std::size_t>(index)];
@@ -1029,13 +1205,20 @@ private:
         selection.type = entry.type;
         selection.monitor_index = entry.monitor_index;
         selection.monitor_device_name = entry.monitor_device_name;
+        selection.binding=entry.binding;
         selection.window_title = entry.window_title;
         selection.window_hwnd = reinterpret_cast<std::uintptr_t>(entry.window_hwnd);
         selection.webcam_name = entry.webcam_name;
-        if (callback_ != nullptr) {
-            callback_(callback_context_, selection);
+        if (entry.slot) {
+            std::lock_guard lock(entry.slot->mutex);
+            if (entry.slot->session) selection.size = entry.slot->session->source_size();
         }
+        // DestroyWindow deletes this object. Release previews before opening
+        // a modal dialog or handing the camera back to the editor.
+        const auto callback = callback_;
+        void* context = callback_context_;
         DestroyWindow(hwnd_);
+        if (callback) callback(context, PickerResult::selected, selection);
     }
 
     void shutdown() {
@@ -1052,13 +1235,9 @@ private:
         for (const auto& entry : entries_) {
             stop_entry(*entry);
         }
-        // Let in-flight worker threads finish so no capture session outlives
-        // the process teardown, but never wait forever on a stuck source.
-        for (int waited = 0; g_workers.load() > 0 && waited < 3000; waited += 10) {
-            Sleep(10);
-        }
     }
 
+    std::vector<std::uint8_t> frame_buffer_;
     HWND hwnd_ = nullptr;
     HWND owner_ = nullptr;
     SourcePickerCallback callback_ = nullptr;
@@ -1094,7 +1273,7 @@ private:
 LRESULT CALLBACK picker_window_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
     if (message == WM_NCCREATE) {
         const auto* create = reinterpret_cast<const CREATESTRUCTW*>(lparam);
-        auto* self = static_cast<SourcePickerWindow*>(create->lpCreateParams);
+        auto* self = static_cast<std::unique_ptr<SourcePickerWindow>*>(create->lpCreateParams)->release();
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(self));
         self->attach(hwnd);
         return DefWindowProcW(hwnd, message, wparam, lparam);
@@ -1158,7 +1337,7 @@ bool register_picker_classes(HINSTANCE instance) {
 
 } // namespace
 
-bool open_source_picker(HINSTANCE instance, HWND owner, SourcePickerCallback callback, void* context) {
+bool open_source_picker(HINSTANCE instance, HWND owner, SourcePickerCallback callback, void* context, const SourcePickerSelection& current) {
     if (g_picker_hwnd != nullptr && IsWindow(g_picker_hwnd)) {
         SetForegroundWindow(g_picker_hwnd);
         return true;
@@ -1167,10 +1346,10 @@ bool open_source_picker(HINSTANCE instance, HWND owner, SourcePickerCallback cal
         return false;
     }
 
-    auto* picker = new SourcePickerWindow(owner, callback, context);
+    auto picker = std::make_unique<SourcePickerWindow>(owner, callback, context,current);
     const RECT desired=picker->window_bounds();
-    const int width = desired.right - desired.left;
-    const int height = desired.bottom - desired.top;
+    int width = desired.right - desired.left;
+    int height = desired.bottom - desired.top;
 
     int x = CW_USEDEFAULT;
     int y = CW_USEDEFAULT;
@@ -1181,8 +1360,11 @@ bool open_source_picker(HINSTANCE instance, HWND owner, SourcePickerCallback cal
             y = owner_rect.top + ((owner_rect.bottom - owner_rect.top) - height) / 2;
             MONITORINFO info{sizeof(info)};
             if (GetMonitorInfoW(MonitorFromWindow(owner,MONITOR_DEFAULTTONEAREST),&info)) {
-                x=(std::clamp)(x,static_cast<int>(info.rcWork.left),static_cast<int>((std::max)(info.rcWork.left,info.rcWork.right-width)));
-                y=(std::clamp)(y,static_cast<int>(info.rcWork.top),static_cast<int>((std::max)(info.rcWork.top,info.rcWork.bottom-height)));
+                const auto fit=fit_picker(info.rcWork,x,y,width,height);
+                x=fit.left;
+                y=fit.top;
+                width=fit.right-fit.left;
+                height=fit.bottom-fit.top;
             }
         }
     }
@@ -1190,21 +1372,22 @@ bool open_source_picker(HINSTANCE instance, HWND owner, SourcePickerCallback cal
     HWND hwnd = CreateWindowExW(
         kPickerWindowExStyle,
         kPickerClassName,
-        L"FyxCams  |  Source browser",
+        L"FyXcams  |  Source browser",
         kPickerWindowStyle,
         x, y, width, height,
         owner,
         nullptr,
         instance,
-        picker);
+        &picker);
     if (hwnd == nullptr) {
-        delete picker;
         return false;
     }
 
     g_picker_hwnd = hwnd;
+#ifndef FYX_STUDIO_FIXTURE
     ShowWindow(hwnd, SW_SHOW);
     UpdateWindow(hwnd);
+#endif
     return true;
 }
 
@@ -1214,14 +1397,24 @@ void close_source_picker() {
     }
 }
 
+bool picker_workers_busy() { return g_workers.load()!=0; }
+
 bool source_picker_open() {
     return g_picker_hwnd != nullptr && IsWindow(g_picker_hwnd);
 }
 
 bool source_picker_process_message(MSG& message) {
     if (!source_picker_open() || (message.hwnd != g_picker_hwnd && !IsChild(g_picker_hwnd, message.hwnd))) return false;
+    if(message.message==WM_KEYDOWN && message.wParam==VK_F5) {
+        PostMessageW(g_picker_hwnd,WM_APP+43,0,0);
+        return true;
+    }
     if (message.message == WM_KEYDOWN && message.wParam == VK_ESCAPE) {
-        close_source_picker();
+        SendMessageW(g_picker_hwnd,WM_CLOSE,0,0);
+        return true;
+    }
+    if (message.message==WM_KEYDOWN && message.wParam==VK_RETURN && IsChild(g_picker_hwnd,message.hwnd)) {
+        SendMessageW(message.hwnd,BM_CLICK,0,0);
         return true;
     }
     return IsDialogMessageW(g_picker_hwnd, &message) != FALSE;

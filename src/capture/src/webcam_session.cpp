@@ -246,14 +246,14 @@ private:
             devices[i]->GetAllocatedString(MF_DEVSOURCE_ATTRIBUTE_FRIENDLY_NAME, &name, &len);
             const std::wstring device_name = name ? name : L"";
             if (name) CoTaskMemFree(name);
-            process_logger().info(L"webcam device: '" + device_name + L"'");
+
             const std::wstring name_key = lowercase(device_name);
             if (filter.empty()) {
                 if (i == 0) exact = devices[i];
             } else if (name_key == filter) {
                 exact = devices[i];
                 ++exact_count;
-            } else if (name_key.find(filter) != std::wstring::npos) {
+            } else if (!config_.source.webcam.exact && name_key.find(filter) != std::wstring::npos) {
                 partial = devices[i];
                 ++partial_count;
             }
@@ -271,6 +271,17 @@ private:
             return HRESULT_FROM_WIN32(ERROR_NOT_FOUND);
         }
 
+        wchar_t* link=nullptr;
+        UINT32 length=0;
+        chosen->GetAllocatedString(MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_SYMBOLIC_LINK,&link,&length);
+        std::wstring identity=link ? link : L"";
+        CoTaskMemFree(link);
+        if (opened_once_ && (identity.empty() || identity!=pinned_link_)) {
+            set_error(L"Webcam identity changed. Choose the camera again.");
+            return HRESULT_FROM_WIN32(ERROR_NOT_FOUND);
+        }
+        pinned_link_=std::move(identity);
+        opened_once_=true;
         hr = chosen->ActivateObject(IID_PPV_ARGS(&media_source_));
         if (FAILED(hr)) {
             set_error(hresult_message(hr, L"Opening webcam"));
@@ -313,6 +324,16 @@ private:
             return hr;
         }
 
+        // The reader output may already be resized for a thumbnail. Query
+        // the underlying stream without opening another device or changing modes.
+        ComPtr<IMFMediaType> native;
+        SourceSize size{};
+        if (SUCCEEDED(reader_->GetNativeMediaType(static_cast<DWORD>(MF_SOURCE_READER_FIRST_VIDEO_STREAM),
+                static_cast<DWORD>(MF_SOURCE_READER_CURRENT_TYPE_INDEX), &native)) &&
+            SUCCEEDED(MFGetAttributeSize(native.Get(), MF_MT_FRAME_SIZE, &size.width, &size.height))) {
+            source_size_.store(size);
+            process_logger().info(L"webcam native mode: " + std::to_wstring(size.width) + L"x" + std::to_wstring(size.height));
+        }
         ComPtr<IMFMediaType> actual;
         if (SUCCEEDED(reader_->GetCurrentMediaType(MF_SOURCE_READER_FIRST_VIDEO_STREAM, &actual))) {
             UINT32 w = 0, h = 0;
@@ -327,6 +348,7 @@ private:
     }
 
     void close_device() {
+        source_size_.store(SourceSize{});
         reader_.Reset();
         if (media_source_) {
             media_source_->Shutdown();
@@ -372,8 +394,10 @@ private:
 
     void capture_loop() {
         std::vector<std::uint8_t> frame_buffer;
+        unsigned attempts=0;
         while (running_) {
             if (!reader_) {
+                if(++attempts>3) { state_=CaptureState::source_lost; break; }
                 wait_before_reopen();
                 if (!running_) {
                     break;
@@ -432,6 +456,7 @@ private:
                 view.frame_timestamp_100ns = timestamp;
                 view.source_timestamp_100ns = timestamp;
                 if (SUCCEEDED(writer_.write_frame(view))) {
+                    attempts=0;
                     ++frames_written_;
                 }
             }
@@ -439,6 +464,8 @@ private:
         }
     }
 
+    std::wstring pinned_link_;
+    bool opened_once_=false;
     const InstanceConfig config_;
     transport::IFrameTransportWriter& writer_;
     std::atomic<CaptureState> state_{CaptureState::stopped};

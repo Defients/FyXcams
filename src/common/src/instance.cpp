@@ -33,7 +33,7 @@ std::wstring normalize_instance_id(std::wstring_view instance_id) {
 
 void require_valid_instance_id(std::wstring_view instance_id) {
     if (!is_valid_instance_id(instance_id)) {
-        throw std::invalid_argument("FyxCam instance IDs must be 1-32 lowercase ASCII letters, digits, '-' or '_'");
+        throw std::invalid_argument("FyXcams instance IDs must be 1-32 lowercase ASCII letters, digits, '-' or '_'");
     }
 }
 

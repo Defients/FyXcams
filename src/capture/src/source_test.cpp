@@ -43,7 +43,7 @@ int run_source_test(const fyxcam::InstanceConfig& config, const fyxcam::AppPaths
     if (slash != std::wstring::npos) {
         source_dll_path.resize(slash + 1);
     }
-    source_dll_path += L"FyxCams.MFSource.dll";
+    source_dll_path += L"FyXcams.MFSource.dll";
     HMODULE source_module = LoadLibraryW(source_dll_path.c_str());
     if (source_module != nullptr) {
         using DllGetClassObjectFn = HRESULT(WINAPI*)(REFCLSID, REFIID, LPVOID*);
@@ -57,7 +57,7 @@ int run_source_test(const fyxcam::InstanceConfig& config, const fyxcam::AppPaths
         hr = CoGetClassObject(CLSID_FyxCamMediaSourceActivate, CLSCTX_INPROC_SERVER, nullptr, IID_PPV_ARGS(&factory));
     }
     if (FAILED(hr) || factory == nullptr) {
-        std::wcerr << L"Could not activate FyxCams.MFSource 0x" << std::hex << hr << std::dec << L"\n";
+        std::wcerr << L"Could not activate FyXcams.MFSource 0x" << std::hex << hr << std::dec << L"\n";
         return 5;
     }
 
@@ -242,6 +242,6 @@ int run_source_test(const fyxcam::InstanceConfig& config, const fyxcam::AppPaths
         std::wcerr << L"test FAILED: no valid sample produced\n";
         return 6;
     }
-    std::wcout << L"FyxCam media source in-process test PASSED\n";
+    std::wcout << L"FyXcams media source in-process test PASSED\n";
     return 0;
 }

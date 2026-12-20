@@ -64,6 +64,8 @@ class IFrameTransportReader {
 public:
     virtual ~IFrameTransportReader() = default;
     virtual HRESULT read_latest(FrameCopy& output) = 0;
+    // One nonblocking attempt at a bounded BGRA snapshot. Discard output on failure.
+    virtual HRESULT read_preview(FrameCopy& output, std::uint32_t max_edge) = 0;
     virtual TransportState state() const = 0;
     virtual std::uint64_t last_frame_index() const = 0;
     // True when the writer's heartbeat is fresh (within ~2 s). Cross-process

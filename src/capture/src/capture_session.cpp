@@ -1,3 +1,4 @@
+#include "fyxcam/common/window_binding.hpp"
 #include "fyxcam/capture/capture_session.hpp"
 
 #include "fyxcam/common/logging.hpp"
@@ -83,7 +84,7 @@ HMONITOR resolve_monitor(const MonitorSourceConfig& config, std::wstring& error_
     MonitorEnumerationContext context;
     if (!EnumDisplayMonitors(nullptr, nullptr, monitor_enum_proc, reinterpret_cast<LPARAM>(&context)) ||
         context.monitors.empty()) {
-        error_message = L"FyxCam could not enumerate any display monitors";
+        error_message = L"FyXcams could not enumerate any display monitors";
         return nullptr;
     }
 
@@ -95,106 +96,16 @@ HMONITOR resolve_monitor(const MonitorSourceConfig& config, std::wstring& error_
                 return monitor;
             }
         }
-        error_message = L"FyxCam could not find monitor '" + config.device_name + L"'";
+        error_message = L"FyXcams could not find monitor '" + config.device_name + L"'";
         return nullptr;
     }
 
     if (config.index >= context.monitors.size()) {
-        error_message = L"FyxCam monitor index " + std::to_wstring(config.index) +
+        error_message = L"FyXcams monitor index " + std::to_wstring(config.index) +
                         L" is out of range; " + std::to_wstring(context.monitors.size()) + L" monitor(s) present";
         return nullptr;
     }
     return context.monitors[config.index];
-}
-
-struct WindowSearchContext {
-    const WindowSourceConfig& config;
-    std::wstring title_filter;
-    HWND exact = nullptr;
-    HWND partial = nullptr;
-    unsigned int exact_count = 0;
-    unsigned int partial_count = 0;
-};
-
-std::wstring lowercase(std::wstring value) {
-    for (auto& ch : value) ch = static_cast<wchar_t>(towlower(ch));
-    return value;
-}
-
-bool is_capture_host_window(HWND hwnd) {
-    DWORD process_id = 0;
-    GetWindowThreadProcessId(hwnd, &process_id);
-    return process_id == GetCurrentProcessId();
-}
-
-std::wstring capture_window_title(HWND hwnd) {
-    // Same-process title queries can synchronously call the controller's UI
-    // thread while it is waiting for preview initialization.
-    if (!IsWindowVisible(hwnd) || is_capture_host_window(hwnd)) return {};
-    const int length = GetWindowTextLengthW(hwnd);
-    if (length <= 0) return {};
-    std::wstring title(static_cast<std::size_t>(length) + 1, L'\0');
-    title.resize(GetWindowTextW(hwnd, title.data(), length + 1));
-    return title;
-}
-
-bool matches_window_process(HWND hwnd, const std::wstring& expected) {
-    if (expected.empty()) return true;
-    DWORD pid = 0;
-    GetWindowThreadProcessId(hwnd, &pid);
-    HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
-    if (!process) return false;
-    wchar_t path[1024]{};
-    DWORD length = static_cast<DWORD>(std::size(path));
-    const bool read = QueryFullProcessImageNameW(process, 0, path, &length) != FALSE;
-    CloseHandle(process);
-    if (!read) return false;
-    const auto basename = std::wstring_view(path, length);
-    return CompareStringOrdinal(basename.substr(basename.find_last_of(L"\\/") + 1).data(), -1,
-                                expected.c_str(), -1, TRUE) == CSTR_EQUAL;
-}
-
-BOOL CALLBACK window_enum_proc(HWND hwnd, LPARAM param) {
-    auto& context = *reinterpret_cast<WindowSearchContext*>(param);
-    const auto title = lowercase(capture_window_title(hwnd));
-    if (title.empty() || title.find(context.title_filter) == std::wstring::npos ||
-        !matches_window_process(hwnd, context.config.process_name)) return TRUE;
-
-    if (title == context.title_filter) {
-        context.exact = hwnd;
-        ++context.exact_count;
-    } else {
-        context.partial = hwnd;
-        ++context.partial_count;
-    }
-    return TRUE;
-}
-
-HWND resolve_window(const WindowSourceConfig& config, std::wstring& error_message) {
-    const std::wstring filter = lowercase(config.title_hint);
-    if (config.hwnd != 0) {
-        const HWND hwnd = reinterpret_cast<HWND>(config.hwnd);
-        const auto title = lowercase(capture_window_title(hwnd));
-        if ((filter.empty() ? IsWindowVisible(hwnd) && !is_capture_host_window(hwnd) : title == filter) &&
-            matches_window_process(hwnd, config.process_name)) {
-            return hwnd;
-        }
-    }
-
-    if (filter.empty()) {
-        error_message = L"Choose an available window or enter its title";
-        return nullptr;
-    }
-    WindowSearchContext context{config, filter};
-    EnumWindows(window_enum_proc, reinterpret_cast<LPARAM>(&context));
-    if (context.exact_count == 1) return context.exact;
-    if (context.exact_count == 0 && context.partial_count == 1) return context.partial;
-    if (context.exact_count > 1 || context.partial_count > 1) {
-        error_message = L"Multiple windows match '" + config.title_hint + L"'. Choose the specific window in Browse.";
-    } else {
-        error_message = L"No visible window matches '" + config.title_hint + L"'";
-    }
-    return nullptr;
 }
 
 class WgcCaptureSession final : public ICaptureSession {
@@ -229,7 +140,7 @@ public:
         // the thread may still call SetEvent on it after a timeout.
         if (wait_result != WAIT_OBJECT_0) {
             stop();
-            set_error(L"FyxCam capture initialization timed out");
+            set_error(L"FyXcams capture initialization timed out");
             return HRESULT_FROM_WIN32(ERROR_TIMEOUT);
         }
         if (FAILED(init_result_)) {
@@ -289,7 +200,7 @@ private:
         try {
             winrt::init_apartment(winrt::apartment_type::multi_threaded);
         } catch (const winrt::hresult_error& init_error) {
-            set_error(winrt_error_message(init_error, L"Unable to initialize COM for FyxCam capture"));
+            set_error(winrt_error_message(init_error, L"Unable to initialize COM for FyXcams capture"));
             state_.store(CaptureState::failed);
             thread_id_.store(0);
             finish_initialization(init_error.code());
@@ -343,9 +254,9 @@ private:
             }
             dispatcher_controller = nullptr;
         }
-        process_logger().info(L"FyxCam capture thread finalizing COM");
+        process_logger().info(L"FyXcams capture thread finalizing COM");
         winrt::uninit_apartment();
-        process_logger().info(L"FyxCam capture thread exiting");
+        process_logger().info(L"FyXcams capture thread exiting");
         thread_id_.store(0);
     }
 
@@ -390,7 +301,7 @@ private:
                 d3d_context.put());
         }
         if (FAILED(hr)) {
-            error_message = L"FyxCam could not create a Direct3D 11 device";
+            error_message = L"FyXcams could not create a Direct3D 11 device";
             return hr;
         }
 
@@ -398,7 +309,7 @@ private:
         winrt::com_ptr<IInspectable> inspectable;
         hr = CreateDirect3D11DeviceFromDXGIDevice(dxgi_device.get(), inspectable.put());
         if (FAILED(hr)) {
-            error_message = L"FyxCam could not create the WinRT Direct3D device wrapper";
+            error_message = L"FyXcams could not create the WinRT Direct3D device wrapper";
             return hr;
         }
         const wgd3d::IDirect3DDevice winrt_device = inspectable.as<wgd3d::IDirect3DDevice>();
@@ -415,11 +326,17 @@ private:
             if (monitor == nullptr) {
                 return E_INVALIDARG;
             }
+            MONITORINFOEXW info{};
+            info.cbSize = sizeof(info);
+            if (GetMonitorInfoW(monitor, &info)) {
+                process_logger().info(std::wstring(L"Capturing monitor ") + info.szDevice);
+            }
             hr = interop_factory->CreateForMonitor(
                 monitor,
                 winrt::guid_of<wgc::GraphicsCaptureItem>(),
                 winrt::put_abi(item));
         } else {
+            prepare_window(config_.source.window);
             const HWND hwnd = resolve_window(config_.source.window, error_message);
             if (hwnd == nullptr) {
                 return E_INVALIDARG;
@@ -429,6 +346,8 @@ private:
                 winrt::guid_of<wgc::GraphicsCaptureItem>(),
                 winrt::put_abi(item));
         }
+        if (config_.source.type==CaptureSourceType::window && !resolve_window(config_.source.window,error_message))
+            return E_ACCESSDENIED;
         if (FAILED(hr) || item == nullptr) {
             const HRESULT result = FAILED(hr) ? hr : E_FAIL;
             error_message = hresult_message(result, L"Opening the selected capture source");
@@ -440,6 +359,9 @@ private:
         // would capture only the top-left portion. Scaling to the output
         // resolution happens in software after readback (bilinear).
         const auto native_size = item.Size();
+        if (native_size.Width > 0 && native_size.Height > 0) {
+            source_size_.store({static_cast<UINT>(native_size.Width), static_cast<UINT>(native_size.Height)});
+        }
         const winrt::Windows::Graphics::SizeInt32 output_size{
             native_size.Width,
             native_size.Height};
@@ -466,7 +388,7 @@ private:
         staging_desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
         hr = d3d_device->CreateTexture2D(&staging_desc, nullptr, staging_texture.put());
         if (FAILED(hr)) {
-            error_message = L"FyxCam could not create the capture staging texture";
+            error_message = L"FyXcams could not create the capture staging texture";
             return hr;
         }
 
@@ -542,8 +464,12 @@ private:
         }
 
         std::atomic<bool> closed_received{false};
-        auto closed_revoker = item.Closed(winrt::auto_revoke, [&closed_received, this](auto&&, auto&&) {
+        auto closed_revoker = item.Closed(winrt::auto_revoke, [&, callback_state](auto&&, auto&&) {
+            const CallbackActivityGuard activity(callback_state);
+            if (!activity.active) return;
+            std::lock_guard processing_lock(callback_state->processing_mutex);
             closed_received.store(true);
+            writer_.set_state(transport::TransportState::offline);
             const DWORD thread_id = thread_id_.load();
             if (thread_id != 0) {
                 PostThreadMessageW(thread_id, WM_QUIT, 0, 0);
@@ -667,6 +593,13 @@ private:
                 view.source_timestamp_100ns = 0;
             }
 
+            if (closed_received.load() || stop_requested_.load()) return;
+            if (config_.source.type==CaptureSourceType::window && !window_matches(config_.source.window)) {
+                closed_received.store(true);
+                writer_.set_state(transport::TransportState::offline);
+                PostThreadMessageW(thread_id_.load(),WM_QUIT,0,0);
+                return;
+            }
             if (SUCCEEDED(writer_.write_frame(view))) {
                 callback_state->last_write_qpc = now;
                 callback_state->have_last_write = true;
@@ -677,31 +610,45 @@ private:
         std::exception_ptr startup_error;
         try {
             session.StartCapture();
-            writer_.set_state(transport::TransportState::live);
+            {
+                std::lock_guard processing_lock(callback_state->processing_mutex);
+                if(closed_received.load()) throw ConfigError("Selected source closed during startup");
+                writer_.set_state(transport::TransportState::live);
+            }
             state_.store(CaptureState::running);
-            process_logger().info(L"FyxCam capture session started");
+            process_logger().info(L"FyXcams capture session started");
             finish_initialization(S_OK);
         } catch (...) {
             startup_error = std::current_exception();
         }
 
         // Message pump. Required for GraphicsCaptureItem.Closed delivery.
+        const auto watchdog = config_.source.type==CaptureSourceType::window ?
+            SetTimer(nullptr,0,200,nullptr) : 0;
         MSG message{};
         while (!startup_error && !stop_requested_.load()) {
             const BOOL result = GetMessageW(&message, nullptr, 0, 0);
             if (result == 0 || result == -1) {
                 break;
             }
+            if (watchdog && message.message==WM_TIMER && message.wParam==watchdog &&
+                !window_matches(config_.source.window)) {
+                std::lock_guard processing_lock(callback_state->processing_mutex);
+                closed_received.store(true);
+                writer_.set_state(transport::TransportState::offline);
+                break;
+            }
             TranslateMessage(&message);
             DispatchMessageW(&message);
         }
 
+        if (watchdog) KillTimer(nullptr,watchdog);
         if (closed_received.load()) {
             state_.store(CaptureState::source_lost);
-            process_logger().warning(L"FyxCam capture source was closed or disconnected");
+            process_logger().warning(L"FyXcams capture source was closed or disconnected");
         }
 
-        process_logger().info(L"FyxCam capture session stopping");
+        process_logger().info(L"FyXcams capture session stopping");
 
         {
             std::unique_lock lifecycle_lock(callback_state->lifecycle_mutex);
@@ -718,22 +665,22 @@ private:
             session.Close();
         } catch (const winrt::hresult_error&) {
         }
-        process_logger().info(L"FyxCam capture session closed");
+        process_logger().info(L"FyXcams capture session closed");
         try {
             arrived_revoker.revoke();
             closed_revoker.revoke();
         } catch (const winrt::hresult_error&) {
         }
-        process_logger().info(L"FyxCam capture handlers revoked");
+        process_logger().info(L"FyXcams capture handlers revoked");
         try {
             frame_pool.Close();
         } catch (const winrt::hresult_error&) {
         }
-        process_logger().info(L"FyxCam capture frame pool closed");
+        process_logger().info(L"FyXcams capture frame pool closed");
         session = nullptr;
         frame_pool = nullptr;
         item = nullptr;
-        process_logger().info(L"FyxCam capture objects released");
+        process_logger().info(L"FyXcams capture objects released");
         if (startup_error) std::rethrow_exception(startup_error);
         return S_OK;
     }
@@ -760,7 +707,7 @@ std::unique_ptr<ICaptureSession> create_capture_session(
     error_message.clear();
     if (config.output.width == 0 || config.output.height == 0 || config.output.width > 8192 ||
         config.output.height > 8192) {
-        error_message = L"FyxCam capture output dimensions are invalid";
+        error_message = L"FyXcams capture output dimensions are invalid";
         return nullptr;
     }
     if (config.source.type == CaptureSourceType::webcam) {

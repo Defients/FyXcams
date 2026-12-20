@@ -1,7 +1,7 @@
 #include "fyxcam/capture/capture_session.hpp"
 #include "fyxcam/common/adaptive_quality.hpp"
 #include "fyxcam/camera/virtual_camera.hpp"
-#include "fyxcam/common/config.hpp"
+#include "fyxcam/common/launch.hpp"
 #include "fyxcam/common/instance.hpp"
 #include "fyxcam/common/logging.hpp"
 #include "fyxcam/common/paths.hpp"
@@ -57,9 +57,9 @@ void start_stop_event_watcher(std::wstring name) {
 }
 
 void print_usage() {
-    std::wcout << L"FyxCam Capture Producer\n"
-               << L"Usage: FyxCams.Capture.exe [--instance <id>] [options]\n"
-               << L"  --instance <id>     Select an isolated FyxCam instance (default: default)\n"
+    std::wcout << L"FyXcams Capture Producer\n"
+               << L"Usage: FyXcams.Capture.exe [--instance <id>] [options]\n"
+               << L"  --instance <id>     Select an isolated FyXcams instance (default: default)\n"
                << L"  --monitor <index>   Override source: capture monitor index\n"
                << L"  --window <title>    Override source: capture window whose title contains this text\n"
                << L"  --width <px>        Override output width\n"
@@ -69,7 +69,7 @@ void print_usage() {
                << L"  --dump-frames <dir> Write captured frames as BMP files into a directory\n"
                << L"  --frames <n>        Number of frames to dump (default: 30)\n"
                << L"  --run-seconds <n>   Run for n seconds then print stats and exit (default: unlimited)\n"
-               << L"  --smoke-test        Load config and exit successfully\n"
+               << L"  --smoke-test        Validate config [--config-file <existing.json>] and exit\n"
                << L"  --help              Show this help\n";
 }
 
@@ -137,6 +137,9 @@ int run_source_test(const fyxcam::InstanceConfig& config, const fyxcam::AppPaths
 int wmain(int argc, wchar_t** argv) {
     std::wstring instance_id = L"default";
     std::wstring stop_event;
+    fyxcam::Launch launch;
+    HANDLE launch_handle{};
+    std::filesystem::path fixture;
     bool smoke_test = false;
     bool register_camera = false;
     bool test_source = false;
@@ -159,7 +162,7 @@ int wmain(int argc, wchar_t** argv) {
         const std::wstring argument = argv[i];
         auto require_value = [&](std::wstring& value) -> bool {
             if (i + 1 >= argc) {
-                std::wcerr << L"FyxCam error: " << argument << L" requires a value\n";
+                std::wcerr << L"FyXcams error: " << argument << L" requires a value\n";
                 return false;
             }
             value = argv[++i];
@@ -186,6 +189,17 @@ int wmain(int argc, wchar_t** argv) {
         if (argument == L"--instance") {
             if (!require_value(value)) { return 2; }
             instance_id = value;
+            continue;
+        }
+        if (argument == L"--config-file") {
+            if (!require_value(value)) return 2;
+            fixture=value;
+            continue;
+        }
+        if (argument == L"--launch-section") {
+            if (!require_value(value) || launch_handle) return 2;
+            launch_handle=reinterpret_cast<HANDLE>(std::wcstoull(value.c_str(),nullptr,10));
+            if (!launch_handle) return 2;
             continue;
         }
         if (argument == L"--controller-stop-event") {
@@ -253,14 +267,15 @@ int wmain(int argc, wchar_t** argv) {
             run_seconds = static_cast<std::uint32_t>(std::wcstoul(value.c_str(), nullptr, 10));
             continue;
         }
-        std::wcerr << L"FyxCam error: unknown argument: " << argument << L"\n";
+        std::wcerr << L"FyXcams error: unknown argument: " << argument << L"\n";
         return 2;
     }
 
     try {
         instance_id = fyxcam::normalize_instance_id(instance_id);
         const fyxcam::AppPaths paths = fyxcam::resolve_app_paths(instance_id);
-        fyxcam::InstanceConfig config = fyxcam::load_config_file(paths.config_file);
+        if(!fixture.empty() && !smoke_test) throw fyxcam::ConfigError("--config-file requires --smoke-test");
+        fyxcam::InstanceConfig config = fyxcam::load_config_file(fixture.empty()?paths.config_file:fixture);
         if (config.instance_id != instance_id) throw fyxcam::ConfigError("config instanceId does not match --instance");
 
         if (monitor_override) {
@@ -271,10 +286,12 @@ int wmain(int argc, wchar_t** argv) {
         if (window_override) {
             config.source.type = fyxcam::CaptureSourceType::window;
             config.source.window.hwnd = 0;
+            config.source.window.follow = false;
             config.source.window.title_hint = window_hint;
         }
         if (webcam_override) {
             config.source.type = fyxcam::CaptureSourceType::webcam;
+            config.source.webcam.exact=false;
             config.source.webcam.device_name_filter = webcam_hint;
         }
         if (size_override) {
@@ -287,18 +304,24 @@ int wmain(int argc, wchar_t** argv) {
         if (adaptive_override >= 0) {
             config.output.adaptive = adaptive_override != 0;
         }
+        if(launch_handle) {
+            launch.map(launch_handle);
+            launch.accept(config);
+        } else if (!stop_event.empty()) {
+            throw fyxcam::ConfigError("Controller and Capture versions must match.");
+        }
         // The WGC capture path produces BGRA32 in v1 regardless of the
         // configured camera format; conversion happens downstream if needed.
         config.output.pixel_format = fyxcam::PixelFormat::bgra32;
         config.validate();
 
         if (smoke_test) {
-            std::wcout << L"FyxCam capture configuration is valid for instance '" << instance_id << L"'\n";
+            std::wcout << L"FyXcams capture configuration is valid for instance '" << instance_id << L"'\n";
             return 0;
         }
 
-        fyxcam::initialize_process_logging(paths.log_dir / L"FyxCams.Capture.log", L"FyxCams.Capture", config.logging.level);
-        fyxcam::process_logger().info(L"FyxCam capture process started for instance '" + instance_id + L"'");
+        fyxcam::initialize_process_logging(paths.log_dir / L"FyXcams.Capture.log", L"FyXcams.Capture", config.logging.level);
+        fyxcam::process_logger().info(L"FyXcams capture process started for instance '" + instance_id + L"'");
         if (!test_source) {
             SetConsoleCtrlHandler(console_ctrl_handler, TRUE);
             start_stop_event_watcher(stop_event.empty() ? make_stop_event_name(instance_id) : std::move(stop_event));
@@ -310,11 +333,17 @@ int wmain(int argc, wchar_t** argv) {
         // or camera media type. If the requested format is unsustainable,
         // start directly at the best lower format instead of flickering and
         // then being unable to renegotiate mid-stream.
+        if(launch.data) launch.data->mark(fyxcam::LaunchStage::probe);
         if (config.output.adaptive) {
             try {
                 const fyxcam::AdaptiveOutputDecision adaptive =
                     fyxcam::measure_and_choose_adaptive_output(config.output);
                 if (adaptive.estimated_frame_ms > 0.0) {
+                    if(launch.data) {
+                        launch.data->estimate=adaptive.estimated_frame_ms;
+                        launch.data->budget=adaptive.frame_budget_ms;
+                        launch.data->adjusted=adaptive.adjusted;
+                    }
                     std::wostringstream detail;
                     detail.setf(std::ios::fixed);
                     detail.precision(2);
@@ -327,7 +356,7 @@ int wmain(int argc, wchar_t** argv) {
                            << L" conversion thread(s))";
                     fyxcam::process_logger().info(detail.str());
                     if (adaptive.adjusted) {
-                        std::wcout << L"FyxCam adaptive output: using " << adaptive.selected.width
+                        std::wcout << L"FyXcams adaptive output: using " << adaptive.selected.width
                                    << L"x" << adaptive.selected.height << L"@" << adaptive.selected.fps
                                    << L" instead of " << config.output.width << L"x" << config.output.height
                                    << L"@" << config.output.fps << L" for stable delivery\n";
@@ -351,26 +380,29 @@ int wmain(int argc, wchar_t** argv) {
         if (g_stop_requested.load()) return 0;
 
         const fyxcam::transport::TransportIdentity identity = fyxcam::transport::make_transport_identity(paths, instance_id);
+        if(launch.data) launch.data->mark(fyxcam::LaunchStage::transport);
         std::wstring transport_error;
         auto writer = fyxcam::transport::create_file_backed_writer(identity, config.output.video_format(), transport_error);
         if (writer == nullptr) {
             fyxcam::process_logger().error(transport_error);
-            std::wcerr << L"FyxCam error: " << transport_error << L"\n";
+            std::wcerr << L"FyXcams error: " << transport_error << L"\n";
             return 3;
         }
 
+        if(launch.data) launch.data->mark(fyxcam::LaunchStage::capture);
         std::wstring capture_error;
         auto session = fyxcam::capture::create_capture_session(config, *writer, capture_error);
         if (session == nullptr) {
             fyxcam::process_logger().error(capture_error);
-            std::wcerr << L"FyxCam error: " << capture_error << L"\n";
+            std::wcerr << L"FyXcams error: " << capture_error << L"\n";
             return 3;
         }
 
         const HRESULT start_result = session->start();
         if (FAILED(start_result)) {
+            if(launch.data) launch.data->failure=start_result;
             const std::wstring detail = session->last_error();
-            std::wcerr << L"FyxCam error: capture failed to start (HRESULT 0x" << std::hex
+            std::wcerr << L"FyXcams error: capture failed to start (HRESULT 0x" << std::hex
                        << static_cast<unsigned long>(start_result) << std::dec << L")";
             if (!detail.empty()) {
                 std::wcerr << L": " << detail;
@@ -382,24 +414,28 @@ int wmain(int argc, wchar_t** argv) {
             session->stop();
             return 0;
         }
-        std::wcout << L"FyxCam capture running: " << config.output.width << L"x" << config.output.height
+        std::wcout << L"FyXcams capture running: " << config.output.width << L"x" << config.output.height
                    << L" @" << config.output.fps << L"fps from "
                    << (config.source.type == fyxcam::CaptureSourceType::monitor ? L"monitor" :
                        config.source.type == fyxcam::CaptureSourceType::window ? L"window" : L"webcam") << L"\n";
 
         std::unique_ptr<fyxcam::camera::IVirtualCamera> virtual_camera;
         if (register_camera) {
+            if(launch.data) launch.data->mark(fyxcam::LaunchStage::registration);
             std::wstring camera_error;
             virtual_camera = fyxcam::camera::create_virtual_camera(config, camera_error);
-            if (virtual_camera == nullptr || FAILED(virtual_camera->start())) {
-                std::wcerr << L"FyxCam error: could not register virtual camera: " << camera_error << L"\n";
+            const auto registration=virtual_camera ? virtual_camera->start() : E_FAIL;
+            if (FAILED(registration)) {
+                if(launch.data) launch.data->failure=registration;
+                std::wcerr << L"FyXcams error: could not register virtual camera: " << camera_error << L"\n";
                 session->stop();
                 return 3;
             }
             writer->set_camera_registered(true);
-            std::wcout << L"FyxCam virtual camera registered: " << config.device_name << L"\n";
+            std::wcout << L"FyXcams virtual camera registered: " << config.device_name << L"\n";
         }
 
+        if(launch.data) launch.data->mark(fyxcam::LaunchStage::running);
         const auto start_time = std::chrono::steady_clock::now();
 
         if (!dump_dir.empty()) {
@@ -407,7 +443,7 @@ int wmain(int argc, wchar_t** argv) {
             std::wstring reader_error;
             auto reader = fyxcam::transport::open_file_backed_reader(identity, reader_error);
             if (reader == nullptr) {
-                std::wcerr << L"FyxCam error: " << reader_error << L"\n";
+                std::wcerr << L"FyXcams error: " << reader_error << L"\n";
                 session->stop();
                 return 3;
             }
@@ -435,7 +471,7 @@ int wmain(int argc, wchar_t** argv) {
                 wchar_t filename[64]{};
                 swprintf_s(filename, L"frame-%04u.bmp", dumped + 1);
                 if (!write_bmp(dump_dir / filename, frame)) {
-                    std::wcerr << L"FyxCam error: could not write " << filename << L"\n";
+                    std::wcerr << L"FyXcams error: could not write " << filename << L"\n";
                     session->stop();
                     return 3;
                 }
@@ -447,7 +483,7 @@ int wmain(int argc, wchar_t** argv) {
             const std::uint64_t written = session->frames_written();
             session->stop();
 
-            std::wcout << L"FyxCam capture stats: " << written << L" frames in " << seconds << L"s"
+            std::wcout << L"FyXcams capture stats: " << written << L" frames in " << seconds << L"s"
                        << L" (avg " << (seconds > 0.0 ? static_cast<double>(written) / seconds : 0.0)
                        << L" fps), dumped " << dumped << L" BMP file(s) to " << dump_dir.wstring() << L"\n";
             return dumped > 0 ? 0 : 4;
@@ -459,12 +495,12 @@ int wmain(int argc, wchar_t** argv) {
         while (!g_stop_requested.load()) {
             const auto state = session->state();
             if (state == fyxcam::capture::CaptureState::failed) {
-                std::wcerr << L"FyxCam error: capture failed: " << session->last_error() << L"\n";
+                std::wcerr << L"FyXcams error: capture failed: " << session->last_error() << L"\n";
                 exit_code = fyxcam::capture::CaptureExitCode::runtime_failure;
                 break;
             }
             if (state == fyxcam::capture::CaptureState::source_lost) {
-                std::wcerr << L"FyxCam capture source lost; stopping\n";
+                std::wcerr << L"FyXcams capture source lost; stopping\n";
                 exit_code = fyxcam::capture::CaptureExitCode::source_lost;
                 break;
             }
@@ -504,13 +540,13 @@ int wmain(int argc, wchar_t** argv) {
             }
         }
 
-        std::wcout << L"FyxCam capture stats: " << written << L" frames in " << seconds << L"s"
+        std::wcout << L"FyXcams capture stats: " << written << L" frames in " << seconds << L"s"
                    << L" (avg " << (seconds > 0.0 ? static_cast<double>(written) / seconds : 0.0) << L" fps)\n";
-        fyxcam::process_logger().info(L"FyxCam capture process exiting with code " +
+        fyxcam::process_logger().info(L"FyXcams capture process exiting with code " +
                                     std::to_wstring(static_cast<int>(exit_code)));
         return static_cast<int>(exit_code);
     } catch (const std::exception& error) {
-        std::cerr << "FyxCam error: " << error.what() << '\n';
+        std::cerr << "FyXcams error: " << error.what() << '\n';
         return 2;
     }
 }

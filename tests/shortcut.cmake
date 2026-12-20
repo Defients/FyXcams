@@ -1,0 +1,10 @@
+string(RANDOM LENGTH 12 token)
+set(folder "${CMAKE_CURRENT_BINARY_DIR}/Fyx Ω ${token}")
+file(MAKE_DIRECTORY "${folder}")
+file(COPY "${APP}" DESTINATION "${folder}")
+execute_process(COMMAND "${folder}/FyXcams.Controller.exe" --create-shortcut
+                RESULT_VARIABLE result TIMEOUT 15)
+if(NOT result EQUAL 0 OR NOT EXISTS "${folder}/FyXcams.lnk")
+    message(FATAL_ERROR "Unicode link creation or readback failed: ${result}")
+endif()
+file(REMOVE "${folder}/FyXcams.lnk" "${folder}/FyXcams.Controller.exe")

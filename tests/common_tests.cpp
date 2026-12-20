@@ -21,7 +21,20 @@
 #include <crtdbg.h>
 #endif
 
-int main() {
+int main(int argc,char** argv) {
+    if(argc==2 && std::string(argv[1])=="--measure") {
+        for(auto request:{fyxcam::OutputConfig{1280,720,30},fyxcam::OutputConfig{1920,1080,60},
+                          fyxcam::OutputConfig{1280,1440,60},fyxcam::OutputConfig{3840,2160,120}}) {
+            request.adaptive=true;
+            request.pixel_format=fyxcam::PixelFormat::nv12;
+            auto result=fyxcam::measure_and_choose_adaptive_output(request);
+            const auto& mode=result.selected;
+            std::cout<<request.width<<'x'<<request.height<<'@'<<request.fps<<" -> "
+                <<mode.width<<'x'<<mode.height<<'@'<<mode.fps<<" estimate_ms="<<result.estimated_frame_ms
+                <<" budget_ms="<<result.frame_budget_ms<<" threads="<<result.conversion_threads<<'\n';
+        }
+        return 0;
+    }
 #ifdef _DEBUG
     // Report asserts to stderr instead of a message box, which would hang CI.
     _CrtSetReportMode(_CRT_ASSERT, _CRTDBG_MODE_FILE | _CRTDBG_MODE_DEBUG);
@@ -29,6 +42,18 @@ int main() {
 #endif
     std::cout << std::unitbuf;
     using namespace fyxcam;
+
+    constexpr SourceSize odd{707, 949};
+    static_assert(odd.aligned_for(PixelFormat::bgra32).width == 707);
+    static_assert(odd.aligned_for(PixelFormat::nv12).width == 706);
+    static_assert(odd.aligned_for(PixelFormat::nv12).height == 948);
+    static_assert(!SourceSize{}.supported_output());
+    static_assert(!SourceSize{319, 241}.aligned_for(PixelFormat::nv12).supported_output());
+    static_assert(SourceSize{320, 240}.supported_output());
+    static_assert(SourceSize{1080, 1920}.supported_output());
+    static_assert(SourceSize{7680, 4320}.supported_output());
+    static_assert(!SourceSize{7682, 4320}.supported_output());
+    static_assert(!SourceSize{1080, 4321}.supported_output());
 
     assert(is_valid_instance_id(L"default"));
     assert(is_valid_instance_id(L"cam-1_test"));
@@ -43,7 +68,7 @@ int main() {
 
     InstanceConfig config = InstanceConfig::make_default(L"Cam1");
     assert(config.instance_id == L"cam1");
-    assert(config.device_name == L"FyxCam cam1");
+    assert(config.device_name == L"FyXcams cam1");
     config.output.width = 1280;
     config.output.height = 720;
     config.output.fps = 30;
@@ -118,6 +143,8 @@ int main() {
             *threads = 4;
             return 5.0;
         };
+        const auto unavailable=choose_adaptive_output(requested,{});
+        assert(!unavailable.adjusted && unavailable.selected.width==requested.width);
         AdaptiveOutputDecision fast = choose_adaptive_output(requested, fast_estimator);
         assert(!fast.adjusted);
         assert(fast.selected.width == 2560 && fast.selected.height == 1440 && fast.selected.fps == 60);
@@ -143,7 +170,7 @@ int main() {
         assert(impossible.selected.fps == 15);
     }
 
-    const std::filesystem::path temp_root = std::filesystem::temp_directory_path() / L"FyxCams.CommonTests";
+    const std::filesystem::path temp_root = std::filesystem::temp_directory_path() / L"FyXcams.CommonTests";
     std::filesystem::create_directories(temp_root);
     const std::filesystem::path config_path = temp_root / L"config.json";
     save_config_file(config_path, parsed);
@@ -240,6 +267,16 @@ int main() {
     assert(frame_copy.frame_timestamp_100ns == 123456789);
     assert(frame_copy.source_timestamp_100ns == 987654321);
     assert(frame_copy.state == transport::TransportState::live);
+    transport::FrameCopy preview;
+    assert(reader->read_preview(preview, 0) == E_INVALIDARG);
+    assert(reader->read_preview(preview, 1280) == S_OK);
+    assert(preview.payload == pixels && preview.frame_index == 1);
+    assert(reader->read_preview(preview, 160) == S_OK);
+    assert(preview.width == 160 && preview.height == 120 && preview.stride_bytes == 640);
+    for (unsigned y = 0; y < preview.height; ++y)
+        for (unsigned x = 0; x < preview.width; ++x)
+            for (unsigned c = 0; c < 4; ++c)
+                assert(preview.payload[y*640 + x*4 + c] == pixels[y*2*1280 + x*8 + c]);
     assert(reader->last_frame_index() == 1);
 
     std::cout << "first frame verified" << std::endl;
@@ -256,8 +293,8 @@ int main() {
     std::filesystem::remove(log_path, ec);
     {
         Logger logger;
-        assert(logger.open(log_path, L"FyxCams.CommonTests", LogLevel::trace));
-        logger.info(L"FyxCam logging test");
+        assert(logger.open(log_path, L"FyXcams.CommonTests", LogLevel::trace));
+        logger.info(L"FyXcams logging test");
         logger.close();
     }
     assert(std::filesystem::file_size(log_path) > 0);
@@ -275,6 +312,6 @@ int main() {
     std::filesystem::remove(test_transport_identity.backing_file, ec);
     std::filesystem::remove(temp_root, ec);
 
-    std::cout << "FyxCam common tests passed" << std::endl;
+    std::cout << "FyXcams common tests passed" << std::endl;
     return 0;
 }

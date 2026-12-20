@@ -3,6 +3,7 @@
 #include "fyxcam/common/instance.hpp"
 #include "fyxcam/common/logging.hpp"
 
+#include <algorithm>
 #include <atomic>
 #include <cstring>
 #include <system_error>
@@ -120,14 +121,14 @@ public:
 
     HRESULT initialize(const TransportIdentity& identity, const VideoFormat& format, std::wstring& error_message) {
         if (!format.valid() || format.payload_bytes() == 0 || format.payload_bytes() > 0xFFFFFFFFu) {
-            error_message = L"FyxCam transport format is invalid or too large";
+            error_message = L"FyXcams transport format is invalid or too large";
             return E_INVALIDARG;
         }
 
         try {
             std::filesystem::create_directories(identity.backing_file.parent_path());
         } catch (const std::filesystem::filesystem_error& error) {
-            error_message = L"Unable to create FyxCam transport directory: " + std::wstring(error.what(), error.what() + std::strlen(error.what()));
+            error_message = L"Unable to create FyXcams transport directory: " + std::wstring(error.what(), error.what() + std::strlen(error.what()));
             return HRESULT_FROM_WIN32(ERROR_ACCESS_DENIED);
         }
 
@@ -142,7 +143,7 @@ public:
             nullptr);
         if (file_ == INVALID_HANDLE_VALUE) {
             const DWORD error = GetLastError();
-            error_message = api_error(L"CreateFileW(FyxCam transport)", error);
+            error_message = api_error(L"CreateFileW(FyXcams transport)", error);
             return HRESULT_FROM_WIN32(error);
         }
 
@@ -157,14 +158,14 @@ public:
             nullptr);
         if (mapping_ == nullptr) {
             const DWORD error = GetLastError();
-            error_message = api_error(L"CreateFileMappingW(FyxCam transport)", error);
+            error_message = api_error(L"CreateFileMappingW(FyXcams transport)", error);
             return HRESULT_FROM_WIN32(error);
         }
 
         view_ = MapViewOfFile(mapping_, FILE_MAP_ALL_ACCESS, 0, 0, static_cast<SIZE_T>(mapping_size));
         if (view_ == nullptr) {
             const DWORD error = GetLastError();
-            error_message = api_error(L"MapViewOfFile(FyxCam transport writer)", error);
+            error_message = api_error(L"MapViewOfFile(FyXcams transport writer)", error);
             return HRESULT_FROM_WIN32(error);
         }
 
@@ -293,49 +294,49 @@ public:
             nullptr);
         if (file_ == INVALID_HANDLE_VALUE) {
             const DWORD error = GetLastError();
-            error_message = api_error(L"CreateFileW(FyxCam transport reader)", error);
+            error_message = api_error(L"CreateFileW(FyXcams transport reader)", error);
             return HRESULT_FROM_WIN32(error);
         }
 
         LARGE_INTEGER file_size{};
         if (!GetFileSizeEx(file_, &file_size) || file_size.QuadPart < frame_transport_payload_offset) {
-            error_message = L"FyxCam transport file is missing or too small";
+            error_message = L"FyXcams transport file is missing or too small";
             return HRESULT_FROM_WIN32(ERROR_INVALID_DATA);
         }
 
         mapping_ = CreateFileMappingW(file_, nullptr, PAGE_READONLY, 0, 0, nullptr);
         if (mapping_ == nullptr) {
             const DWORD error = GetLastError();
-            error_message = api_error(L"CreateFileMappingW(FyxCam transport reader)", error);
+            error_message = api_error(L"CreateFileMappingW(FyXcams transport reader)", error);
             return HRESULT_FROM_WIN32(error);
         }
 
         view_ = MapViewOfFile(mapping_, FILE_MAP_READ, 0, 0, 0);
         if (view_ == nullptr) {
             const DWORD error = GetLastError();
-            error_message = api_error(L"MapViewOfFile(FyxCam transport reader)", error);
+            error_message = api_error(L"MapViewOfFile(FyXcams transport reader)", error);
             return HRESULT_FROM_WIN32(error);
         }
 
         header_ = static_cast<const FrameHeader*>(view_);
         if (header_->magic != frame_transport_magic) {
-            error_message = L"FyxCam transport header is not initialized";
+            error_message = L"FyXcams transport header is not initialized";
             return HRESULT_FROM_WIN32(ERROR_INVALID_DATA);
         }
         if (header_->abi_version != frame_transport_abi_version ||
             header_->header_size != frame_transport_header_size ||
             header_->payload_offset != frame_transport_payload_offset) {
-            error_message = L"FyxCam transport ABI version is not supported";
+            error_message = L"FyXcams transport ABI version is not supported";
             return HRESULT_FROM_WIN32(ERROR_REVISION_MISMATCH);
         }
         if (!instance_id_matches(header_, identity.instance_id)) {
-            error_message = L"FyxCam transport instance ID does not match";
+            error_message = L"FyXcams transport instance ID does not match";
             return HRESULT_FROM_WIN32(ERROR_INVALID_DATA);
         }
         const std::uint64_t required_size =
             static_cast<std::uint64_t>(header_->payload_offset) + header_->payload_capacity_bytes;
         if (header_->payload_capacity_bytes == 0 || static_cast<std::uint64_t>(file_size.QuadPart) < required_size) {
-            error_message = L"FyxCam transport file size does not match its header";
+            error_message = L"FyXcams transport file size does not match its header";
             return HRESULT_FROM_WIN32(ERROR_INVALID_DATA);
         }
 
@@ -393,6 +394,48 @@ public:
         }
 
         return HRESULT_FROM_WIN32(ERROR_BUSY);
+    }
+
+    HRESULT read_preview(FrameCopy& output, std::uint32_t max_edge) override {
+        if (!max_edge) return E_INVALIDARG;
+        const auto busy = HRESULT_FROM_WIN32(ERROR_BUSY);
+        const auto sequence = read_sequence(header_);
+        if (sequence & 1u) return busy;
+        std::atomic_thread_fence(std::memory_order_acquire);
+        const auto width = header_->width, height = header_->height, stride = header_->stride_bytes;
+        const auto bytes = header_->payload_size_bytes;
+        if (!bytes) return HRESULT_FROM_WIN32(ERROR_NO_DATA);
+        if (!SourceSize{width,height}.supported_output() ||
+            header_->pixel_format != static_cast<std::uint32_t>(PixelFormat::bgra32) ||
+            stride < width * 4 || bytes > payload_capacity_bytes_ ||
+            static_cast<std::uint64_t>(stride) * height > bytes)
+            return HRESULT_FROM_WIN32(ERROR_INVALID_DATA);
+
+        // Subsample before copying so even an 8K camera needs only thumbnail-sized buffers.
+        const auto step = 1u + ((std::max)(width,height) - 1u) / max_edge;
+        output.width = (width + step - 1) / step;
+        output.height = (height + step - 1) / step;
+        output.stride_bytes = output.width * 4;
+        output.pixel_format = PixelFormat::bgra32;
+        output.frame_index = read_frame_index(header_);
+        output.state = static_cast<TransportState>(header_->state);
+        output.frame_timestamp_100ns = header_->frame_timestamp_100ns;
+        output.source_timestamp_100ns = header_->source_timestamp_100ns;
+        try {
+            output.payload.resize(output.stride_bytes * output.height);
+        } catch (const std::bad_alloc&) {
+            return E_OUTOFMEMORY;
+        }
+        const auto* pixels = static_cast<const std::uint8_t*>(view_) + frame_transport_payload_offset;
+        for (std::uint32_t y = 0; y < output.height; ++y) {
+            const auto* src = pixels + static_cast<std::size_t>(y * step) * stride;
+            auto* dst = output.payload.data() + y * output.stride_bytes;
+            if (step == 1) std::memcpy(dst, src, output.stride_bytes);
+            else for (std::uint32_t x = 0; x < output.width; ++x)
+                std::memcpy(dst + 4*x, src + 4*x*step, 4);
+        }
+        std::atomic_thread_fence(std::memory_order_acquire);
+        return read_sequence(header_) == sequence ? S_OK : busy;
     }
 
     TransportState state() const override {

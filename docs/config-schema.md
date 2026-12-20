@@ -1,4 +1,4 @@
-# FyxCam per-instance configuration schema
+# FyXcams per-instance configuration schema
 
 Each instance has one JSON file:
 
@@ -14,7 +14,7 @@ The schema is intentionally small. Unknown fields are preserved only when practi
 {
   "schemaVersion": 1,
   "instanceId": "cam1",
-  "deviceName": "FyxCam cam1",
+  "deviceName": "FyXcams cam1",
   "source": {
     "type": "monitor",
     "monitor": {
@@ -57,7 +57,7 @@ The schema is intentionally small. Unknown fields are preserved only when practi
 | --- | --- | --- | --- |
 | `schemaVersion` | number | yes | Must be `1` for v1. |
 | `instanceId` | string | yes | Lowercase ASCII alphanumeric plus `-`/`_`, max 32 chars. Must match the directory/instance passed on the command line. |
-| `deviceName` | string | yes | Friendly camera name shown to applications. Windows 11 may append its own virtual-camera suffix. Default: `FyxCam <instance-id>`. |
+| `deviceName` | string | yes | Friendly camera name shown to applications. Windows 11 may append its own virtual-camera suffix. Default: `FyXcams <instance-id>`. |
 | `source.type` | string | yes | `monitor`, `window`, or `webcam`. |
 | `source.monitor.index` | number | no | Zero-based monitor index used when `deviceName` is empty. Default `0`. |
 | `source.monitor.deviceName` | string | no | Stable-ish Windows display device name when available. Empty means use index. |
@@ -83,4 +83,11 @@ The schema is intentionally small. Unknown fields are preserved only when practi
 3. `deviceName` must be non-empty after trimming and is limited to 96 UTF-16 code units.
 4. Changes that affect transport size or media types require a clean instance restart.
 5. Writes use a unique temporary file in the same folder and an atomic rename. Creation refuses an existing destination.
-6. The visual picker stores the display device name for monitor selections and the title and handle for window selections. A configured title is checked before reusing a window handle.
+6. The picker saves the display device name or a descriptive window caption. The verified window handle belongs only to the current controller session.
+
+## FIDELITRIX schema 1 additions
+
+- The presence of source.window.followTitle selects Follow. Its value is descriptive. New records store hwnd as zero and titleHint as empty, keeping old readers unable to resolve an unintended window. Legacy nonzero handles require a fresh Browse selection. On the first explicit save of such a legacy record the controller creates a sibling config.json.before-follow.* backup. Runtime proof never enters JSON.
+- An explicit title rule uses titleHint without followTitle. A processName restriction still applies. The CLI --window override deliberately selects rule mode.
+- source.webcam.exact is optional, default false. New Browse picks use an exact friendly name. Manually typed filters retain substring semantics. The live session checks the symbolic link before a reconnect.
+- The controller detects changes to canonical known settings before saving. The schema writer validates its temporary file before replacement. Unknown extensions are not round-tripped and simultaneous third-party writes are not transactionally locked. Keep a full config backup before trying this build. The guide preference is a separate per-user guide-hidden marker.

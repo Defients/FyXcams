@@ -2,9 +2,9 @@ class TrayMenu {
 public:
     TrayMenu(UINT dpi, std::wstring camera, std::wstring state, bool can_start, bool can_stop)
         : dpi_(dpi), camera_(std::move(camera)), state_(std::move(state)),
-          rows_{{{0, L"FyxCams", false, L'\0'},
-                 {IDM_TRAY_OPEN, L"&Open FyxCams", true, L'O'},
-                 {IDM_TRAY_START, L"&Start selected camera", can_start, L'S'},
+          rows_{{{0, L"FyXcams", false, L'\0'},
+                 {IDM_TRAY_OPEN, L"&Open FyXcams", true, L'O'},
+                 {IDM_TRAY_START, can_start && editor_dirty() ? L"&Save && start" : L"&Start selected camera", can_start, L'S'},
                  {IDM_TRAY_STOP, L"S&top selected camera", can_stop, L'T'},
                  {IDM_CAMERA_SETUP, L"&Camera setup…", true, L'C'},
                  {IDM_TRAY_EXIT, L"E&xit and stop cameras", true, L'X'}}} {
@@ -27,6 +27,15 @@ public:
     TrayMenu(const TrayMenu&) = delete;
     TrayMenu& operator=(const TrayMenu&) = delete;
 
+    void camera_actions(bool up,bool down,bool repair,bool removable) {
+        actions_=true;
+        rows_[1]={IDM_MOVE_UP,L"Move &up",up,L'U'};
+        rows_[2]={IDM_MOVE_DOWN,L"Move &down",down,L'D'};
+        rows_[3]={IDM_OPEN_LOGS,repair?L"&Open camera folder":L"&Open camera logs",true,L'O'};
+        rows_[4]={IDM_RELOAD_CONFIG,L"&Reload camera settings",true,L'R'};
+        rows_[5]={IDM_DELETE_INSTANCE,L"De&lete selected camera…",removable,L'L'};
+    }
+
     bool create() {
         menu_ = CreatePopupMenu();
         if (!menu_) return false;
@@ -36,7 +45,7 @@ public:
             style.hbrBack = inten::background_brush();
             SetMenuInfo(menu_, &style);
         }
-        auto header = std::wstring(L"FyxCams — ") + camera_;
+        auto header = std::wstring(L"FyXcams — ") + camera_;
         if (!state_.empty()) header += L" — " + state_;
         for (std::size_t pos = 0; pos < rows_.size(); ++pos) {
             const auto& row = rows_[pos];
@@ -52,7 +61,7 @@ public:
     }
 
     UINT track(HWND owner, POINT anchor, TPMPARAMS* position) const {
-        return TrackPopupMenuEx(menu_, TPM_RIGHTALIGN | TPM_BOTTOMALIGN | TPM_RIGHTBUTTON | TPM_RETURNCMD,
+        return TrackPopupMenuEx(menu_, (actions_ ? TPM_LEFTALIGN | TPM_TOPALIGN : TPM_RIGHTALIGN | TPM_BOTTOMALIGN) | TPM_RIGHTBUTTON | TPM_RETURNCMD,
                                 anchor.x, anchor.y, owner, position);
     }
 
@@ -60,7 +69,7 @@ public:
         if (item.CtlType != ODT_MENU || !find(item.itemID)) return false;
         item.itemWidth = inten::px(258, dpi_);
         const int header_height = state_.empty() ? 56 : 67;
-        item.itemHeight = inten::px(item.itemID == 0 ? header_height : item.itemID == IDM_TRAY_EXIT ? 42 : 36, dpi_);
+        item.itemHeight = inten::px(item.itemID == 0 ? header_height : item.itemID == rows_.back().command ? 42 : 36, dpi_);
         return true;
     }
 
@@ -83,18 +92,18 @@ public:
                            mark, mark_size, mark_size, 0, nullptr, DI_NORMAL);
             }
             const int end = bounds.right - inten::px(12, dpi_);
-            inten::text(dc, L"FyxCams", {x(62), y(7), end, y(31)}, title_font_, inten::ivory);
+            inten::text(dc, actions_?L"Camera actions":L"FyXcams", {x(62), y(7), end, y(31)}, title_font_, inten::ivory);
             inten::text(dc, camera_, {x(63), y(32), end, y(48)}, label_font_, inten::ivory);
             if (!state_.empty()) {
                 const COLORREF signal = state_ == L"LIVE" ? inten::rogue : inten::flare;
-                inten::fill(dc, {x(63), y(53), x(68), y(58)}, signal);
+                inten::lamp(dc, {x(63), y(53), x(68), y(58)}, signal);
                 inten::text(dc, state_, {x(75), y(48), end, y(62)}, status_font_, signal);
             }
             return true;
         }
 
         const bool highlighted = row->enabled && (item.itemState & ODS_SELECTED);
-        const bool exit = row->command == IDM_TRAY_EXIT;
+        const bool exit = row->command == IDM_TRAY_EXIT || row->command==IDM_DELETE_INSTANCE;
         inten::material_fill(dc, bounds, inten::panel, inten::Material::graphite);
         RECT tile = bounds;
         InflateRect(&tile, -inten::px(5, dpi_), -inten::px(2, dpi_));
@@ -154,6 +163,14 @@ private:
         HPEN pen = CreatePen(PS_SOLID, inten::px(1, dpi_), color);
         const auto previous = SelectObject(dc, pen);
         switch (command) {
+        case IDM_MOVE_UP: path({{2,8},{8,2},{14,8}}); path({{8,2},{8,15}}); break;
+        case IDM_MOVE_DOWN: path({{2,8},{8,14},{14,8}}); path({{8,14},{8,1}}); break;
+        case IDM_RELOAD_CONFIG:
+            path({{13,6},{10,2},{5,2},{2,6},{2,10},{5,14},{11,14},{14,10}});
+            path({{14,1},{14,6},{9,6}}); break;
+        case IDM_DELETE_INSTANCE:
+            path({{1,4},{15,4}}); path({{5,2},{11,2}}); path({{3,5},{4,14},{12,14},{13,5}}); break;
+        case IDM_OPEN_LOGS:
         case IDM_TRAY_OPEN:
             path({{8,3},{2,3},{2,14},{13,14},{13,8}});
             path({{8,2},{14,2},{14,8}});
@@ -183,6 +200,7 @@ private:
     HFONT label_font_ = nullptr;
     HFONT status_font_ = nullptr;
     bool themed_ = false;
+    bool actions_ = false;
 };
 
 TrayMenu* active_tray_menu = nullptr;

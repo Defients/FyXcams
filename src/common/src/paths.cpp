@@ -38,7 +38,7 @@ std::filesystem::path known_folder(REFKNOWNFOLDERID folder_id, const wchar_t* fa
         free(value);
     }
 
-    throw std::runtime_error("Unable to resolve a required Windows folder for FyxCam");
+    throw std::runtime_error("Unable to resolve a required Windows folder for FyXcams");
 }
 
 } // namespace

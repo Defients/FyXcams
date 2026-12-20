@@ -73,11 +73,11 @@ try {
     $cmakePath = Resolve-FyxCamCMake $vsPath
     Add-FyxCamNinjaToPath $vsPath
 
-    Write-Host "Configuring FyxCam ($Configuration)..."
+    Write-Host "Configuring FyXcams ($Configuration)..."
     & $cmakePath -S . -B $BuildDir -G Ninja "-DCMAKE_BUILD_TYPE=$Configuration"
     if ($LASTEXITCODE -ne 0) { throw "CMake configure failed with exit code $LASTEXITCODE" }
 
-    Write-Host 'Building FyxCam...'
+    Write-Host 'Building FyXcams...'
     & $cmakePath --build $BuildDir --config $Configuration
     if ($LASTEXITCODE -ne 0) { throw "Build failed with exit code $LASTEXITCODE" }
 
@@ -85,7 +85,7 @@ try {
     & $cmakePath --build $BuildDir --target test --config $Configuration
     if ($LASTEXITCODE -ne 0) { throw "Tests failed with exit code $LASTEXITCODE" }
 
-    Write-Host "FyxCam build completed: $BuildDir"
+    Write-Host "FyXcams build completed: $BuildDir"
 } finally {
     Pop-Location
 }

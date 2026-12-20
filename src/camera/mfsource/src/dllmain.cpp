@@ -1,4 +1,4 @@
-// FyxCams.MFSource.dll - Media Foundation virtual camera media source.
+// FyXcams.MFSource.dll - Media Foundation virtual camera media source.
 //
 // This DLL is loaded into the Windows Frame Server service (svchost, Local
 // Service, session 0). It must therefore:
@@ -264,7 +264,7 @@ private:
 };
 
 // ---------------------------------------------------------------------------
-// FyxCamMediaSource: one-stream video source reading the FyxCam transport.
+// FyxCamMediaSource: one-stream video source reading the FyXcams transport.
 // ---------------------------------------------------------------------------
 class FyxCamMediaSource final
     : public RuntimeClass<RuntimeClassFlags<ClassicCom>, IMFMediaSourceEx, IMFMediaSource> {
@@ -337,7 +337,11 @@ public:
         }
 
         if (transport_reader_) {
-            const bool writer_alive = transport_reader_->writer_alive();
+            const auto status=transport_reader_->camera_status();
+            const bool writer_alive = transport_reader_->writer_alive() &&
+                transport_reader_->state()==fyxcam::transport::TransportState::live;
+            if (!writer_alive || cached_pid_!=status.writer_process_id) cached_frame_valid_=false;
+            cached_pid_=status.writer_process_id;
             if (!writer_alive && frame_state_ != FrameState::writer_dead) {
                 frame_state_ = FrameState::writer_dead;
                 dll_debug_log("transport writer heartbeat stale; producing black frames");
@@ -380,6 +384,7 @@ public:
                                 dll_debug_log("real frames flowing from transport");
                             }
                         } else {
+                            cached_frame_valid_=false;
                             format_mismatch = true;
                             if (frame_state_ != FrameState::format_mismatch) {
                                 frame_state_ = FrameState::format_mismatch;
@@ -574,6 +579,7 @@ private:
     fyxcam::transport::FrameCopy frame_copy_;
     std::vector<std::uint8_t> cached_nv12_frame_;
     std::uint64_t cached_frame_index_ = 0;
+    DWORD cached_pid_{};
     bool cached_frame_valid_ = false;
     std::uint32_t transient_read_failures_ = 0;
 };
@@ -743,7 +749,7 @@ HRESULT write_registry_string(HKEY key, const wchar_t* value_name, const wchar_t
 
 // Machine-wide COM registration. Frame Server (Local Service) can only load
 // virtual camera media sources registered under HKLM, so this requires the
-// caller to be elevated; FyxCams.Install performs the one-time install.
+// caller to be elevated; FyXcams.Install performs the one-time install.
 HRESULT __stdcall DllRegisterServer() {
     wchar_t module_path[MAX_PATH * 2]{};
     HMODULE self = nullptr;
@@ -763,7 +769,7 @@ HRESULT __stdcall DllRegisterServer() {
     if (result != ERROR_SUCCESS) {
         return HRESULT_FROM_WIN32(result);
     }
-    HRESULT hr = write_registry_string(clsid_key, nullptr, L"FyxCam Virtual Camera Media Source");
+    HRESULT hr = write_registry_string(clsid_key, nullptr, L"FyXcams Virtual Camera Media Source");
     RegCloseKey(clsid_key);
     if (FAILED(hr)) {
         return hr;

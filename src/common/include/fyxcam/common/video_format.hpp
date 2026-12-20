@@ -10,6 +10,30 @@ enum class PixelFormat : std::uint32_t {
     nv12 = 2,
 };
 
+struct SourceSize {
+    std::uint32_t width = 0;
+    std::uint32_t height = 0;
+
+    [[nodiscard]] constexpr SourceSize aligned_for(PixelFormat format) const noexcept {
+        if (format == PixelFormat::nv12) return {width & ~1u, height & ~1u};
+        return *this;
+    }
+
+    [[nodiscard]] constexpr bool supported_output() const noexcept {
+        return width >= 320 && height >= 240 && width <= 7680 && height <= 4320;
+    }
+};
+
+// Presentation scales a complete output rectangle. Capture still stretches
+// input to that output. Keep this calculation independent of pixel conversion.
+constexpr SourceSize preview_extent(SourceSize output) noexcept {
+    if (!output.supported_output()) return {};
+    const auto even=[](unsigned value) {return value<2 ? 2u : value & ~1u;};
+    if (output.width*270u > output.height*480u)
+        return {480,even((480u*output.height + output.width)/output.width)};
+    return {even((270u*output.width + output.height)/output.height),270};
+}
+
 struct VideoFormat {
     std::uint32_t width = 1920;
     std::uint32_t height = 1080;
@@ -18,7 +42,7 @@ struct VideoFormat {
     PixelFormat pixel_format = PixelFormat::bgra32;
 
     [[nodiscard]] constexpr bool valid() const noexcept {
-        return width >= 320 && height >= 240 && width <= 7680 && height <= 4320 &&
+        return SourceSize{width, height}.supported_output() &&
                fps_numerator > 0 && fps_numerator <= 120 && fps_denominator > 0 &&
                pixel_format != PixelFormat::unknown;
     }

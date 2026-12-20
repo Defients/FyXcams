@@ -68,7 +68,7 @@ public:
         if (FAILED(hr)) {
             virtual_camera->Remove();
             state_ = VirtualCameraState::failed;
-            process_logger().error(L"Unable to configure FyxCam virtual camera attributes");
+            process_logger().error(L"Unable to configure FyXcams virtual camera attributes");
             return hr;
         }
 
@@ -86,7 +86,7 @@ public:
 
         virtual_camera_ = virtual_camera;
         state_ = VirtualCameraState::running;
-        process_logger().info(L"FyxCam virtual camera registered: '" + config_.device_name + L"'");
+        process_logger().info(L"FyXcams virtual camera registered: '" + config_.device_name + L"'");
         return S_OK;
     }
 
@@ -100,7 +100,10 @@ public:
             state_ = VirtualCameraState::stopped;
             return S_OK;
         }
-        const HRESULT hr = virtual_camera_->Remove();
+        // Shutdown removes session-lifetime virtual cameras. Remove can
+        // report MF_E_SHUTDOWN even after the device has gone away.
+        const HRESULT hr = virtual_camera_->Shutdown();
+        if (FAILED(hr)) process_logger().error(hresult_message(hr, L"IMFVirtualCamera::Shutdown"));
         virtual_camera_.Reset();
         state_ = VirtualCameraState::stopped;
         return hr;
@@ -129,7 +132,7 @@ std::unique_ptr<IVirtualCamera> create_virtual_camera(
     std::wstring& error_message) {
     error_message.clear();
     if (config.device_name.empty()) {
-        error_message = L"FyxCam device name must not be empty";
+        error_message = L"FyXcams device name must not be empty";
         return nullptr;
     }
     return std::make_unique<MfVirtualCamera>(config, resolve_app_paths(config.instance_id));
