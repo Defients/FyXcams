@@ -199,7 +199,7 @@ The Windows 11 capture pipeline, Media Foundation camera backend and multi-insta
 
 **FYX // INTEN II**
 
-*Built by Deffy Pyah Urz.*
+*Built by Ðeffy Pyah Urz.*
 
 </div>
 
