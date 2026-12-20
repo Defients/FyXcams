@@ -14,30 +14,30 @@
   "canonical": "https://fyxcams.app/",
   "images": {
     "studio": {
-      "file": "fyxcams-v1.2.0-studio-demo.png",
-      "width": 1424,
-      "height": 761,
-      "bytes": 259407,
-      "sha256": "2dee9d43e75f772b190e29861ed8e7a54147222047318242bf9c72e89243da50",
-      "revision": "v1.2.0",
+      "file": "fyxcams-v1.2.1-studio-demo.png",
+      "width": 1440,
+      "height": 800,
+      "bytes": 315157,
+      "sha256": "700be0e3b62eb6f1bed313f6590a2651556ddef3402e2adc7595e1ff79c2cabb",
+      "revision": "v1.2.1",
       "edition": "INTEN II",
       "approved": true,
       "share": true,
-      "alt": "FyXcams v1.2.0 studio with Camera Bank, synthetic local preview and output format controls",
-      "caption": "v1.2.0 reference demo — local preview"
+      "alt": "FyXcams v1.2.1 studio with Camera Bank, synthetic local preview and output format controls",
+      "caption": "Demo camera bank — synthetic local preview"
     },
     "browse": {
-      "file": "fyxcams-v1.2.0-browse-demo.png",
-      "width": 768,
-      "height": 770,
-      "bytes": 235059,
-      "sha256": "1a16062dab103dd5614b46b5b9195c10ee553774caf7db309ed95bc723d06fbb",
-      "revision": "v1.2.0",
+      "file": "fyxcams-v1.2.1-browse-demo.png",
+      "width": 801,
+      "height": 809,
+      "bytes": 340339,
+      "sha256": "a0d0c06a011bc58d5122529d8934df8325eee9189f4a781e8f15ad1b920634d0",
+      "revision": "v1.2.1",
       "edition": "INTEN II",
       "approved": true,
       "share": false,
-      "alt": "FyXcams v1.2.0 Browse dialog showing illustrative display and window previews and collapsed webcams",
-      "caption": "v1.2.0 reference — illustrative source selection"
+      "alt": "FyXcams v1.2.1 Browse dialog showing illustrative display and window previews and collapsed webcams",
+      "caption": "Illustrative source selection — synthetic thumbnails"
     },
     "logo": {
       "file": "fyx-logo.png",

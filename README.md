@@ -20,9 +20,9 @@ A native Windows virtual camera studio with independent monitor, window and webc
 
 [Features](#features) · [Quick start](#quick-start) · [Setup & updates](#setup--updates) · [Compatibility](#compatibility) · [Build](#build-from-source)
 
-<img src="docs/screenshots/v1.2.0-website-demo/fyxcams-v1.2.0-studio-demo.png" width="1100" alt="FyXcams v1.2.0 INTEN II studio with Camera Bank, local preview and independent output settings">
+<img src="website/assets/fyxcams-v1.2.1-studio-demo.png" width="1100" alt="FyXcams v1.2.1 INTEN II studio with Camera Bank, local preview and independent output settings">
 
-<sub>FyXcams v1.2.0 · INTEN II · Illustrative local preview using synthetic source content.</sub>
+<sub>FyXcams v1.2.1 · INTEN II · Native UI captured from an isolated fixture with synthetic source content.</sub>
 
 </div>
 
@@ -46,14 +46,14 @@ Turn individual sources into named Windows virtual cameras. Configure, preview, 
 ### Choose a source
 
 <div align="center">
-<img src="docs/screenshots/v1.2.0-website-demo/fyxcams-v1.2.0-browse-demo.png" width="610" alt="Source browser with named display tiles, a portrait display, illustrative window thumbnails and collapsed webcam sources">
+<img src="website/assets/fyxcams-v1.2.1-browse-demo.png" width="610" alt="Source browser with named display tiles, a portrait display, illustrative window thumbnails and collapsed webcam sources">
 </div>
 
 Monitor tiles identify the display and its resolution. Hover over window cards for a larger preview. Webcam devices stay unopened until you explicitly activate a tile; click again to select it.
 
 ### Follow a window or match its title
 
-<img src="docs/screenshots/v1.2.0-website-demo/fyxcams-v1.2.0-window-demo.png" width="1100" alt="Studio configured for a window title rule and a separate 1280 by 720, 30 FPS output">
+<img src="website/assets/fyxcams-v1.2.1-window-demo.png" width="1100" alt="Studio configured for a window title rule and a separate 1280 by 720, 30 FPS output">
 
 - **Browse** follows a particular window through renames. The whole window can be shared, including newly opened tabs and documents.
 - **Typing a window title** creates a case-insensitive rule. One exact match wins; otherwise a single partial match is required. The rule must remain valid while sharing.
@@ -62,7 +62,7 @@ Monitor tiles identify the display and its resolution. Hover over window cards f
 ### Check the output
 
 <div align="center">
-<img src="docs/screenshots/v1.2.0-website-demo/fyxcams-v1.2.0-window-output-details.png" width="526" alt="Output details dialog with configured camera name, window title rule explanation and Manage cameras shortcut">
+<img src="website/assets/fyxcams-v1.2.1-window-output-details.png" width="526" alt="Output details dialog with configured camera name, window title rule explanation and Manage cameras shortcut">
 </div>
 
 **Output details** provides the configured device name and receiver-check guidance. When live, it also shows the requested and active formats and the startup quality decision. Copy the name or open **Manage cameras** to check moving content, then repeat in your intended receiving app.
